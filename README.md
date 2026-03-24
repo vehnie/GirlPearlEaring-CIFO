@@ -17,15 +17,15 @@ cifo-project/
 │   └── snapshots/                   # Best-individual images saved per N generations
 │
 ├── src/
-│   ├── representation.py            # Triangle & Individual encoding (Member A)
-│   ├── rendering.py                 # Triangle → image rasterisation (Member B)
-│   ├── fitness.py                   # RMSE + optional perceptual metric (Member B)
-│   ├── selection.py                 # Tournament, roulette, rank-based (Member A)
-│   ├── crossover.py                 # Triangle-level & gene-level operators (Member A + D)
-│   ├── mutation.py                  # Vertex jitter, color shift, full reset (Member C)
-│   ├── ga.py                        # Main GA loop, elitism, termination (Member A)
-│   ├── challenge.py                 # Challenge implementation (Member D)
-│   └── utils.py                     # Logging, plotting, config loading (Member D)
+│   ├── representation.py            # Triangle & Individual encoding (Anastasiia)
+│   ├── rendering.py                 # Triangle → image rasterisation (Miguel)
+│   ├── fitness.py                   # RMSE + optional perceptual metric (Miguel)
+│   ├── selection.py                 # Tournament, roulette, rank-based (Anastasiia)
+│   ├── crossover.py                 # Triangle-level & gene-level operators (Anastasiia + D)
+│   ├── mutation.py                  # Vertex jitter, color shift, full reset (Tiago)
+│   ├── ga.py                        # Main GA loop, elitism, termination (Anastasiia)
+│   ├── challenge.py                 # Challenge implementation (Sílvia)
+│   └── utils.py                     # Logging, plotting, config loading (Sílvia)
 │
 ├── experiments/
 │   ├── configs/                     # YAML/JSON configs per experiment run
@@ -33,13 +33,13 @@ cifo-project/
 │   └── figures/                     # Convergence plots, comparison charts
 │
 ├── notebooks/
-│   ├── 01_eda_target.ipynb          # Target image analysis — color distribution, regions (Member B)
-│   ├── 02_ga_exploration.ipynb      # Interactive GA parameter exploration (Member C)
-│   ├── 03_challenge_analysis.ipynb  # Challenge results & comparison (Member D)
-│   └── 04_final_results.ipynb       # Final figures for the report (Member D)
+│   ├── 01_eda_target.ipynb          # Target image analysis — color distribution, regions (Miguel)
+│   ├── 02_ga_exploration.ipynb      # Interactive GA parameter exploration (Tiago)
+│   ├── 03_challenge_analysis.ipynb  # Challenge results & comparison (Sílvia)
+│   └── 04_final_results.ipynb       # Final figures for the report (Sílvia)
 │
 ├── report/
-│   └── GROUP_X.pdf                  # Final report — max 10 pages (Member D lead)
+│   └── GROUP_X.pdf                  # Final report — max 10 pages (Sílvia lead)
 │
 ├── requirements.txt
 ├── README.md
@@ -93,9 +93,9 @@ Computed pixel-by-pixel across all 3 RGB channels over the 300×400 image. **Low
 - **Rank-based** — alternative if fitness landscape is flat
 
 ### Crossover
-- **Triangle-level single-point** *(Member A)* — split at triangle index i, child gets triangles 0..i from parent A and i+1..99 from parent B
-- **Uniform triangle swap** *(Member A)* — each triangle independently inherited from parent A or B with probability 0.5
-- **Gene-level crossover** *(Member D)* — single-point or uniform at the gene level (within-triangle mixing)
+- **Triangle-level single-point** *(Anastasiia)* — split at triangle index i, child gets triangles 0..i from parent A and i+1..99 from parent B
+- **Uniform triangle swap** *(Anastasiia)* — each triangle independently inherited from parent A or B with probability 0.5
+- **Gene-level crossover** *(Sílvia)* — single-point or uniform at the gene level (within-triangle mixing)
 
 ### Mutation
 - **Vertex jitter** — add Gaussian noise N(0, σ) to vertex coordinates
@@ -133,10 +133,10 @@ Each experiment runs **5× with different seeds** for statistical robustness. Co
 
 | Member | Role | Primary Responsibilities |
 |--------|------|--------------------------|
-| **Member A** | GA Architect | Representation design, selection operators, triangle-level crossover, main GA loop (`ga.py`), elitism, termination criteria |
-| **Member B** | Rendering & Fitness | Triangle rendering pipeline (`rendering.py`), RMSE fitness function, target image EDA, performance optimisation |
-| **Member C** | Mutation & Experiments | All mutation operators, adaptive mutation, experiment config framework, parameter sweep runs, convergence logging |
-| **Member D** | Challenge, Tooling & Report Lead | Gene-level crossover operators (co-own with A), logging/plotting/config utils (`utils.py`), challenge implementation & analysis, report writing (lead), submission packaging |
+| **Anastasiia** | GA Architect | Representation design, selection operators, triangle-level crossover, main GA loop (`ga.py`), elitism, termination criteria |
+| **Miguel** | Rendering & Fitness | Triangle rendering pipeline (`rendering.py`), RMSE fitness function, target image EDA, performance optimisation |
+| **Tiago** | Mutation & Experiments | All mutation operators, adaptive mutation, experiment config framework, parameter sweep runs, convergence logging |
+| **Sílvia** | Challenge, Tooling & Report Lead | Gene-level crossover operators (co-own with Anastasiia), logging/plotting/config utils (`utils.py`), challenge implementation & analysis, report writing (lead), submission packaging |
 
 > **Cross-cutting:** All members contribute to the report. All members must understand all code for the oral defense.
 
@@ -146,16 +146,15 @@ Each experiment runs **5× with different seeds** for statistical robustness. Co
 
 | Week | Dates | Milestones | Owner(s) |
 |------|-------|------------|----------|
-| **W1** | Mar 23–29 | Repo setup, representation design finalised, rendering pipeline working, basic RMSE fitness, logging/config utils scaffolded | A + B, D |
-| **W2** | Mar 30–Apr 5 | Selection + triangle-level crossover implemented, gene-level crossover started, first end-to-end GA run | A + D, C |
-| **W3** | Apr 6–12 | Mutation operators complete, gene-level crossover complete, GA loop with elitism working, first recognisable results | C + A + D |
-| **W4** | Apr 13–19 | GA producing recognisable results, plotting utils finalised, initial parameter tuning | A + C, D |
-| **W5** | Apr 20–26 | Parameter tuning continues, challenge implementation started | A + C, D |
-| **W6** | Apr 27–May 3 | Challenge experiments running, experiment logging framework ready | D + C |
-| **W7** | May 4–10 | All experiments complete, final best results generated, report v1 drafted | D (report), all (review) |
-| **W8** | May 11–17 | Report v2 with all figures integrated, code cleanup and documentation | D + A |
-| **W9** | May 18–24 | Final report polish, code review, submission prep | All |
-| **W10** | May 25–28 | Final review, upload `GROUP_X.pdf` + `GROUP_X.zip` to Moodle | All |
+| **W1–2** | Mar 23–Apr 5 | Repo setup, representation design finalised, rendering pipeline working, basic RMSE fitness, logging/config utils scaffolded. *Easter break — no classes, prep work only.* | Anastasiia + Miguel, Sílvia |
+| **W3** | Apr 6–12 | GA covered in class. Selection + triangle-level crossover implemented, gene-level crossover started, first end-to-end GA run | Anastasiia + Sílvia, Tiago |
+| **W4** | Apr 13–19 | Mutation operators complete, gene-level crossover complete, GA loop with elitism working, first recognisable results | Tiago + Anastasiia + Sílvia |
+| **W5** | Apr 20–26 | GA producing recognisable results, plotting utils finalised, initial parameter tuning | Anastasiia + Tiago, Sílvia |
+| **W6** | Apr 27–May 3 | Parameter tuning continues, challenge implementation started | Anastasiia + Tiago, Sílvia |
+| **W7** | May 4–10 | Challenge experiments running, experiment logging framework ready | Sílvia + Tiago |
+| **W8** | May 11–17 | All experiments complete, final best results generated, report v1 drafted | Sílvia (report), all (review) |
+| **W9** | May 18–24 | Report v2 with all figures integrated, code cleanup and documentation | Sílvia + Anastasiia |
+| **W10** | May 25–28 | Final report polish, code review, upload `GROUP_X.pdf` + `GROUP_X.zip` to Moodle | All |
 
 ---
 
