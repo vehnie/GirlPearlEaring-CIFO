@@ -87,3 +87,5 @@ def clamp_individual(individual: np.ndarray) -> np.ndarray:
     clamped[:, 9] = np.clip(clamped[:, 9], ALPHA_MIN, ALPHA_MAX)
 
     return clamped
+if __name__ == "__main__":
+    print("representation ran correctly")
