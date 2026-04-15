@@ -4,8 +4,11 @@ mutation.py
 Mutation operators for the triangle-based image reconstruction GA.
 
 Operators:
-    - gaussian_mutation   : perturbs genes with Gaussian noise
-    - uniform_mutation    : resets random triangles to new random values
+    - gaussian_mutation   : perturbs all genes with Gaussian noise (vertex + color)
+    - vertex_jitter       : perturbs only vertex coordinates (columns 0-5)
+    - color_perturbation  : perturbs only RGB/alpha channels (columns 6-9)
+    - triangle_reset      : replaces entire triangles with new random ones
+    - swap_mutation       : swaps rendering order of two random triangles
     - adaptive_mutation   : gaussian mutation with sigma that decays over generations
 
 All operators return a new individual (do not modify in-place).
@@ -51,14 +54,76 @@ def gaussian_mutation(
     return clamp_individual(mutant)
 
 
-def uniform_mutation(
+def vertex_jitter(
+    individual: np.ndarray,
+    rng: np.random.Generator,
+    sigma: float = 10.0,
+    mutation_rate: float = 0.1,
+) -> np.ndarray:
+    """
+    Perturb only vertex coordinates (columns 0-5) with Gaussian noise.
+    Color and alpha are left unchanged.
+
+    Parameters
+    ----------
+    individual    : np.ndarray, shape (num_triangles, 10)
+    rng           : np.random.Generator
+    sigma         : standard deviation of the Gaussian noise
+    mutation_rate : probability of mutating each coordinate gene
+
+    Returns
+    -------
+    np.ndarray, shape (num_triangles, 10)
+    """
+    mutant = individual.copy()
+    coords = mutant[:, 0:6]
+    mask = rng.random(coords.shape) < mutation_rate
+    noise = rng.normal(0.0, sigma, coords.shape)
+    coords[mask] += noise[mask]
+    mutant[:, 0:6] = coords
+    return clamp_individual(mutant)
+
+
+def color_perturbation(
+    individual: np.ndarray,
+    rng: np.random.Generator,
+    sigma: float = 10.0,
+    mutation_rate: float = 0.1,
+) -> np.ndarray:
+    """
+    Perturb only RGB and alpha channels (columns 6-9) with Gaussian noise.
+    Vertex coordinates are left unchanged.
+
+    Parameters
+    ----------
+    individual    : np.ndarray, shape (num_triangles, 10)
+    rng           : np.random.Generator
+    sigma         : standard deviation of the Gaussian noise
+    mutation_rate : probability of mutating each color gene
+
+    Returns
+    -------
+    np.ndarray, shape (num_triangles, 10)
+    """
+    mutant = individual.copy()
+    colors = mutant[:, 6:10]
+    mask = rng.random(colors.shape) < mutation_rate
+    noise = rng.normal(0.0, sigma, colors.shape)
+    colors[mask] += noise[mask]
+    mutant[:, 6:10] = colors
+    return clamp_individual(mutant)
+
+
+def triangle_reset(
     individual: np.ndarray,
     rng: np.random.Generator,
     mutation_rate: float = 0.05,
 ) -> np.ndarray:
     """
-    Reset random triangles to entirely new random values.
+    Replace entire triangles with new random ones.
     Each triangle is replaced with probability mutation_rate.
+    Useful for escaping local optima when a triangle is stuck
+    in an irrelevant region of the image.
 
     Parameters
     ----------
@@ -74,6 +139,37 @@ def uniform_mutation(
     for i in range(len(mutant)):
         if rng.random() < mutation_rate:
             mutant[i] = random_triangle(rng)
+    return mutant
+
+
+def swap_mutation(
+    individual: np.ndarray,
+    rng: np.random.Generator,
+    mutation_rate: float = 0.05,
+) -> np.ndarray:
+    """
+    Swap the rendering order of two random triangles.
+    Since triangles are drawn front-to-back (index 0 first),
+    order affects which triangles occlude others.
+
+    Each pair of triangles is swapped with probability mutation_rate.
+
+    Parameters
+    ----------
+    individual    : np.ndarray, shape (num_triangles, 10)
+    rng           : np.random.Generator
+    mutation_rate : probability of performing each swap
+
+    Returns
+    -------
+    np.ndarray, shape (num_triangles, 10)
+    """
+    mutant = individual.copy()
+    n = len(mutant)
+    for i in range(n):
+        if rng.random() < mutation_rate:
+            j = rng.integers(0, n)
+            mutant[[i, j]] = mutant[[j, i]]
     return mutant
 
 
