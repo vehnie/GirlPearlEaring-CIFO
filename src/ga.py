@@ -12,13 +12,17 @@ Main genetic algorithm loop for the triangle-based image reconstruction problem.
     - track fitness history
 """
 
+import os
+
 import numpy as np
+from PIL import Image
 
 from src.representation import random_individual, NUM_TRIANGLES
 from src.selection import select_parent
 from src.crossover import crossover
 from src.mutation import gaussian_mutation, uniform_mutation, adaptive_mutation
 from src.fitness import evaluate
+from src.rendering import render_individual
 
 
 def initialize_population(
@@ -97,11 +101,15 @@ def run_ga(
     selection_method: str = "tournament",
     tournament_k: int = 3,
     crossover_method: str = "single_point",
+    crossover_rate: float = 0.8,
     mutation_method: str = "gaussian",
     mutation_rate: float = 0.1,
     sigma: float = 10.0,
     elite_size: int = 1,
-    seed: int | None = None
+    seed: int | None = None,
+    early_stop_generations: int = 0,
+    snapshot_interval: int = 0,
+    snapshot_dir: str = "data/snapshots"
 ):
     """
     Run the genetic algorithm.
@@ -120,6 +128,8 @@ def run_ga(
         Tournament size for tournament selection.
     crossover_method : str
         'single_point' or 'uniform'
+    crossover_rate : float
+        Probability of applying crossover (otherwise child = copy of parent A).
     mutation_method : str
         'gaussian', 'uniform', or 'adaptive'
     mutation_rate : float
@@ -130,6 +140,12 @@ def run_ga(
         Number of best individuals copied directly to next generation.
     seed : int | None
         Random seed.
+    early_stop_generations : int
+        Stop if best fitness doesn't improve for this many generations. 0 = disabled.
+    snapshot_interval : int
+        Save best individual image every N generations. 0 = disabled.
+    snapshot_dir : str
+        Directory for snapshot images.
 
     Returns
     -------
@@ -148,6 +164,10 @@ def run_ga(
 
     best_individual = None
     best_fitness = float("inf")
+    generations_without_improvement = 0
+
+    if snapshot_interval > 0:
+        os.makedirs(snapshot_dir, exist_ok=True)
 
     for generation in range(generations):
         fitness = evaluate_population(population, target_image)
@@ -159,10 +179,19 @@ def run_ga(
         if current_best_fitness < best_fitness:
             best_fitness = current_best_fitness
             best_individual = population[current_best_idx].copy()
+            generations_without_improvement = 0
+        else:
+            generations_without_improvement += 1
 
         history["best_fitness"].append(float(fitness[sorted_indices[0]]))
         history["avg_fitness"].append(float(np.mean(fitness)))
         history["worst_fitness"].append(float(fitness[sorted_indices[-1]]))
+
+        # Save snapshot of best individual every N generations
+        if snapshot_interval > 0 and (generation + 1) % snapshot_interval == 0:
+            img = render_individual(best_individual)
+            path = os.path.join(snapshot_dir, f"gen_{generation + 1}.png")
+            Image.fromarray(img).save(path)
 
         new_population = []
 
@@ -188,12 +217,15 @@ def run_ga(
                 k=tournament_k
             )
 
-            child = crossover(
-                parent_a,
-                parent_b,
-                method=crossover_method,
-                rng=rng
-            )
+            if rng.random() < crossover_rate:
+                child = crossover(
+                    parent_a,
+                    parent_b,
+                    method=crossover_method,
+                    rng=rng
+                )
+            else:
+                child = parent_a.copy()
 
             child = mutate_child(
                 child,
@@ -215,8 +247,9 @@ def run_ga(
             f"Avg: {history['avg_fitness'][-1]:.4f}"
         )
 
-    return best_individual, best_fitness, history
+        # Early stopping
+        if early_stop_generations > 0 and generations_without_improvement >= early_stop_generations:
+            print(f"Early stop: no improvement for {early_stop_generations} generations.")
+            break
 
-if __name__ == "__main__":
-    print("GA is running 🚀")
-    
+    return best_individual, best_fitness, history

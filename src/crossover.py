@@ -51,13 +51,7 @@ def uniform_triangle_crossover(
     num_triangles = parent_a.shape[0]
     mask = rng.random(num_triangles) < 0.5
 
-    child = np.empty_like(parent_a)
-
-    for i in range(num_triangles):
-        if mask[i]:
-            child[i] = parent_a[i]
-        else:
-            child[i] = parent_b[i]
+    child = np.where(mask[:, None], parent_a, parent_b)
 
     return child
 

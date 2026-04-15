@@ -92,6 +92,3 @@ def render_individual_fast(individual: np.ndarray) -> np.ndarray:
         cv2.addWeighted(overlay, alpha, canvas, 1.0 - alpha, 0, canvas)
 
     return canvas
-
-if __name__ == "__main__":
-    print("rendering ran correctly")
