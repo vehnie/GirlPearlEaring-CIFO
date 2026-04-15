@@ -15,7 +15,7 @@ def main():
                         choices=["tournament", "roulette", "rank"])
     parser.add_argument("--tournament-k", type=int, default=3)
     parser.add_argument("--crossover-method", type=str, default="single_point",
-                        choices=["single_point", "uniform"])
+                        choices=["single_point", "uniform", "gene_single_point", "gene_uniform"])
     parser.add_argument("--crossover-rate", type=float, default=0.8)
     parser.add_argument("--mutation-method", type=str, default="gaussian",
                         choices=["gaussian", "uniform", "adaptive"])
