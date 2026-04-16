@@ -18,7 +18,7 @@ def main():
                         choices=["single_point", "uniform", "gene_single_point", "gene_uniform"])
     parser.add_argument("--crossover-rate", type=float, default=0.8)
     parser.add_argument("--mutation-method", type=str, default="gaussian",
-                        choices=["gaussian", "uniform", "adaptive"])
+                        choices=["gaussian", "vertex_jitter", "color_perturbation", "triangle_reset", "swap", "adaptive"])
     parser.add_argument("--mutation-rate", type=float, default=0.1)
     parser.add_argument("--sigma", type=float, default=10.0)
     parser.add_argument("--elite-size", type=int, default=1)

@@ -20,7 +20,14 @@ from PIL import Image
 from src.representation import random_individual, NUM_TRIANGLES
 from src.selection import select_parent
 from src.crossover import crossover
-from src.mutation import gaussian_mutation, uniform_mutation, adaptive_mutation
+from src.mutation import (
+    gaussian_mutation,
+    vertex_jitter,
+    color_perturbation,
+    triangle_reset,
+    swap_mutation,
+    adaptive_mutation,
+)
 from src.fitness import evaluate
 from src.rendering import render_individual
 
@@ -66,19 +73,19 @@ def mutate_child(
     Apply the chosen mutation operator to one child.
     """
     if mutation_method == "gaussian":
-        return gaussian_mutation(
-            child,
-            rng=rng,
-            sigma=sigma,
-            mutation_rate=mutation_rate
-        )
+        return gaussian_mutation(child, rng=rng, sigma=sigma, mutation_rate=mutation_rate)
 
-    if mutation_method == "uniform":
-        return uniform_mutation(
-            child,
-            rng=rng,
-            mutation_rate=mutation_rate
-        )
+    if mutation_method == "vertex_jitter":
+        return vertex_jitter(child, rng=rng, sigma=sigma, mutation_rate=mutation_rate)
+
+    if mutation_method == "color_perturbation":
+        return color_perturbation(child, rng=rng, sigma=sigma, mutation_rate=mutation_rate)
+
+    if mutation_method == "triangle_reset":
+        return triangle_reset(child, rng=rng, mutation_rate=mutation_rate)
+
+    if mutation_method == "swap":
+        return swap_mutation(child, rng=rng, mutation_rate=mutation_rate)
 
     if mutation_method == "adaptive":
         return adaptive_mutation(
@@ -91,7 +98,10 @@ def mutate_child(
             mutation_rate=mutation_rate
         )
 
-    raise ValueError("Unknown mutation method. Use 'gaussian', 'uniform', or 'adaptive'.")
+    raise ValueError(
+        "Unknown mutation method. Use 'gaussian', 'vertex_jitter', "
+        "'color_perturbation', 'triangle_reset', 'swap', or 'adaptive'."
+    )
 
 
 def run_ga(
