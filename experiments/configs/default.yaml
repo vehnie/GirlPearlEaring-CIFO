@@ -1,0 +1,14 @@
+pop_size: 50
+generations: 200
+selection_method: tournament
+tournament_k: 3
+crossover_method: single_point
+crossover_rate: 0.8
+mutation_method: gaussian
+mutation_rate: 0.1
+sigma: 10.0
+elite_size: 1
+seed: 42
+early_stop_generations: 0
+snapshot_interval: 0
+snapshot_dir: data/snapshots
