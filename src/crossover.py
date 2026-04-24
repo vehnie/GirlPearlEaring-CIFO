@@ -108,11 +108,57 @@ def gene_uniform_crossover(
     return child
 
 
+def blend_crossover(
+    parent_a: np.ndarray,
+    parent_b: np.ndarray,
+    rng: np.random.Generator,
+) -> np.ndarray:
+    """
+    Blend crossover: each gene is interpolated between parents using a
+    random alpha drawn from [0.3, 0.7] per gene. Creates genuinely new
+    gene values rather than just recombining existing ones.
+    """
+    if parent_a.shape != parent_b.shape:
+        raise ValueError("Parents must have the same shape.")
+
+    alphas = rng.uniform(0.3, 0.7, parent_a.shape).astype(np.float32)
+    child = alphas * parent_a + (1.0 - alphas) * parent_b
+    return child
+
+
+def fitness_weighted_blend_crossover(
+    parent_a: np.ndarray,
+    parent_b: np.ndarray,
+    rng: np.random.Generator,
+    fitness_a: float = None,
+    fitness_b: float = None,
+) -> np.ndarray:
+    """
+    Blend crossover where the fitter (lower fitness) parent contributes more.
+    If fitness values aren't provided, falls back to equal blend.
+    """
+    if parent_a.shape != parent_b.shape:
+        raise ValueError("Parents must have the same shape.")
+
+    if fitness_a is None or fitness_b is None:
+        return blend_crossover(parent_a, parent_b, rng)
+
+    total = fitness_a + fitness_b
+    if total < 1e-8:
+        alpha = 0.5
+    else:
+        alpha = fitness_b / total  # lower fitness (better) parent gets higher weight
+
+    child = alpha * parent_a + (1.0 - alpha) * parent_b
+    return child.astype(np.float32)
+
+
 def crossover(
     parent_a: np.ndarray,
     parent_b: np.ndarray,
     method: str = "single_point",
-    rng: np.random.Generator | None = None
+    rng: np.random.Generator | None = None,
+    **kwargs
 ) -> np.ndarray:
     """
     Wrapper for crossover methods.
@@ -134,7 +180,17 @@ def crossover(
     if method == "gene_uniform":
         return gene_uniform_crossover(parent_a, parent_b, rng)
 
+    if method == "blend":
+        return blend_crossover(parent_a, parent_b, rng)
+
+    if method == "fitness_weighted_blend":
+        return fitness_weighted_blend_crossover(
+            parent_a, parent_b, rng,
+            fitness_a=kwargs.get("fitness_a"),
+            fitness_b=kwargs.get("fitness_b"),
+        )
+
     raise ValueError(
         "Unknown crossover method. Use 'single_point', 'uniform', "
-        "'gene_single_point', or 'gene_uniform'."
+        "'gene_single_point', 'gene_uniform', 'blend', or 'fitness_weighted_blend'."
     )

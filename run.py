@@ -4,26 +4,33 @@ import os
 import yaml
 from PIL import Image
 
-from src.ga import run_ga
+from src.ga import run_ga, run_ga_islands
 from src.fitness import load_target
-from src.rendering import render_individual
+from src.rendering import render_individual_fast as render_individual
 
 
 DEFAULTS = {
-    "pop_size": 50,
-    "generations": 200,
-    "selection_method": "tournament",
+    "pop_size": 150,
+    "generations": 5000,
+    "selection_method": "rank",
     "tournament_k": 3,
-    "crossover_method": "single_point",
+    "crossover_method": "uniform",
     "crossover_rate": 0.8,
-    "mutation_method": "gaussian",
-    "mutation_rate": 0.1,
+    "mutation_method": "multi",
+    "mutation_rate": 0.01,
     "sigma": 10.0,
-    "elite_size": 1,
+    "elite_size": 2,
     "seed": None,
-    "early_stop_generations": 0,
+    "early_stop_generations": 500,
     "snapshot_interval": 0,
     "snapshot_dir": "data/snapshots",
+    "fast_fitness": False,
+    "fitness_mode": "rmse",
+    "local_search_iterations": 0,
+    "island_model": False,
+    "num_islands": 4,
+    "migration_interval": 50,
+    "migration_size": 2,
 }
 
 
@@ -44,10 +51,10 @@ def main():
                         choices=["tournament", "roulette", "rank"])
     parser.add_argument("--tournament-k", type=int)
     parser.add_argument("--crossover-method", type=str,
-                        choices=["single_point", "uniform", "gene_single_point", "gene_uniform"])
+                        choices=["single_point", "uniform", "gene_single_point", "gene_uniform", "blend", "fitness_weighted_blend"])
     parser.add_argument("--crossover-rate", type=float)
     parser.add_argument("--mutation-method", type=str,
-                        choices=["gaussian", "vertex_jitter", "color_perturbation", "triangle_reset", "swap", "adaptive"])
+                        choices=["gaussian", "vertex_jitter", "color_perturbation", "triangle_reset", "swap", "adaptive", "multi", "sort_by_area", "adaptive_vertex_jitter"])
     parser.add_argument("--mutation-rate", type=float)
     parser.add_argument("--sigma", type=float)
     parser.add_argument("--elite-size", type=int)
@@ -55,6 +62,20 @@ def main():
     parser.add_argument("--early-stop", type=int)
     parser.add_argument("--snapshot-interval", type=int)
     parser.add_argument("--snapshot-dir", type=str)
+    parser.add_argument("--fast-fitness", action="store_true", default=None,
+                        help="Use half-resolution rendering for faster fitness evaluation")
+    parser.add_argument("--fitness-mode", type=str,
+                        choices=["rmse", "hybrid", "perceptual"])
+    parser.add_argument("--local-search-iterations", type=int,
+                        help="Hill climbing iterations on elite individuals per generation (0=disabled)")
+    parser.add_argument("--island-model", action="store_true", default=None,
+                        help="Use island model with multiple sub-populations")
+    parser.add_argument("--num-islands", type=int,
+                        help="Number of islands (default: 4)")
+    parser.add_argument("--migration-interval", type=int,
+                        help="Migrate best individuals every N generations (default: 50)")
+    parser.add_argument("--migration-size", type=int,
+                        help="Number of individuals to migrate between islands (default: 2)")
     args = parser.parse_args()
 
     # Priority: defaults < config file < CLI args
@@ -78,13 +99,19 @@ def main():
         "early_stop_generations": args.early_stop,
         "snapshot_interval": args.snapshot_interval,
         "snapshot_dir": args.snapshot_dir,
+        "fast_fitness": args.fast_fitness,
+        "fitness_mode": args.fitness_mode,
+        "local_search_iterations": args.local_search_iterations,
+        "island_model": args.island_model,
+        "num_islands": args.num_islands,
+        "migration_interval": args.migration_interval,
+        "migration_size": args.migration_size,
     }
     cfg.update({k: v for k, v in cli_overrides.items() if v is not None})
 
     target = load_target()
 
-    best_individual, best_fitness, history = run_ga(
-        target_image=target,
+    ga_params = dict(
         pop_size=cfg["pop_size"],
         generations=cfg["generations"],
         selection_method=cfg["selection_method"],
@@ -99,7 +126,22 @@ def main():
         early_stop_generations=cfg["early_stop_generations"],
         snapshot_interval=cfg["snapshot_interval"],
         snapshot_dir=cfg["snapshot_dir"],
+        fast_fitness=cfg["fast_fitness"],
+        fitness_mode=cfg["fitness_mode"],
+        local_search_iterations=cfg["local_search_iterations"],
     )
+
+    if cfg["island_model"]:
+        best_individual, best_fitness, history = run_ga_islands(
+            target_image=target,
+            num_islands=cfg["num_islands"],
+            migration_interval=cfg["migration_interval"],
+            migration_size=cfg["migration_size"],
+            **ga_params,
+        )
+    else:
+        best_individual, best_fitness, history = run_ga(
+            target_image=target, **ga_params)
 
     print("Final best fitness:", best_fitness)
     os.makedirs("data/snapshots", exist_ok=True)

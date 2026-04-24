@@ -205,6 +205,67 @@ def adaptive_mutation(
     return gaussian_mutation(individual, rng, sigma=sigma, mutation_rate=mutation_rate)
 
 
+def multi_mutation(
+    individual: np.ndarray,
+    rng: np.random.Generator,
+    sigma: float = 10.0,
+    mutation_rate: float = 0.1,
+) -> np.ndarray:
+    """
+    Apply vertex_jitter + color_perturbation together.
+    Each sub-operator is applied with 50% probability,
+    guaranteeing at least one is always applied.
+    """
+    apply_vertex = rng.random() < 0.5
+    apply_color = rng.random() < 0.5
+    if not apply_vertex and not apply_color:
+        apply_vertex = True
+
+    mutant = individual.copy()
+    if apply_vertex:
+        mutant = vertex_jitter(mutant, rng=rng, sigma=sigma, mutation_rate=mutation_rate)
+    if apply_color:
+        mutant = color_perturbation(mutant, rng=rng, sigma=sigma, mutation_rate=mutation_rate)
+    return mutant
+
+
+def sort_by_area_mutation(
+    individual: np.ndarray,
+    rng: np.random.Generator,
+    mutation_rate: float = 0.05,
+) -> np.ndarray:
+    """
+    Sort triangles by area (largest first, smallest last) with probability mutation_rate.
+    Larger triangles rendered first (background), smaller triangles on top (detail).
+    """
+    if rng.random() > mutation_rate:
+        return individual.copy()
+
+    mutant = individual.copy()
+    areas = 0.5 * np.abs(
+        (mutant[:, 2] - mutant[:, 0]) * (mutant[:, 5] - mutant[:, 1]) -
+        (mutant[:, 4] - mutant[:, 0]) * (mutant[:, 3] - mutant[:, 1])
+    )
+    sorted_indices = np.argsort(-areas)
+    return mutant[sorted_indices]
+
+
+def adaptive_vertex_jitter(
+    individual: np.ndarray,
+    rng: np.random.Generator,
+    generation: int,
+    max_generations: int,
+    sigma_initial: float = 20.0,
+    sigma_final: float = 1.0,
+    mutation_rate: float = 0.1,
+) -> np.ndarray:
+    """
+    Vertex jitter with linearly decaying sigma for exploration-to-refinement transition.
+    """
+    sigma = current_sigma(generation, max_generations, sigma_initial, sigma_final)
+    return vertex_jitter(individual, rng=rng, sigma=sigma, mutation_rate=mutation_rate)
+
+
 def current_sigma(
     generation: int,
     max_generations: int,

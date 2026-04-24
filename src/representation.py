@@ -32,7 +32,7 @@ GENES_PER_TRIANGLE = 10
 X_MIN, X_MAX = 0.0, float(IMAGE_WIDTH - 1)   
 Y_MIN, Y_MAX = 0.0, float(IMAGE_HEIGHT - 1) 
 RGB_MIN, RGB_MAX = 0.0, 255.0
-ALPHA_MIN, ALPHA_MAX = 0.0, 1.0
+ALPHA_MIN, ALPHA_MAX = 0.1, 0.8
 
 """
     Generate a single triangle encoded as a vector of 10 genes.
@@ -54,6 +54,23 @@ def random_triangle(rng: np.random.Generator) -> np.ndarray:
 
     return triangle
 
+
+def smart_random_triangle(rng: np.random.Generator, target_image: np.ndarray) -> np.ndarray:
+    """
+    Generate a random triangle with colors sampled from the target image
+    at the triangle's centroid position.
+    """
+    triangle = random_triangle(rng)
+    cx = int((triangle[0] + triangle[2] + triangle[4]) / 3)
+    cy = int((triangle[1] + triangle[3] + triangle[5]) / 3)
+    cx = np.clip(cx, 0, IMAGE_WIDTH - 1)
+    cy = np.clip(cy, 0, IMAGE_HEIGHT - 1)
+    triangle[6] = float(target_image[cy, cx, 0])
+    triangle[7] = float(target_image[cy, cx, 1])
+    triangle[8] = float(target_image[cy, cx, 2])
+    return triangle
+
+
 """
 Generate a random individual (set of triangles).
 Returns: np.ndarray of shape (num_triangles, 10)
@@ -64,6 +81,20 @@ def random_individual(
 ) -> np.ndarray:
     return np.array(
         [random_triangle(rng) for _ in range(num_triangles)],
+        dtype=np.float32
+    )
+
+
+def smart_random_individual(
+    rng: np.random.Generator,
+    target_image: np.ndarray,
+    num_triangles: int = NUM_TRIANGLES
+) -> np.ndarray:
+    """
+    Generate a random individual with colors sampled from the target image.
+    """
+    return np.array(
+        [smart_random_triangle(rng, target_image) for _ in range(num_triangles)],
         dtype=np.float32
     )
 

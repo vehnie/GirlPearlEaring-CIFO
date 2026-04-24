@@ -148,3 +148,48 @@ def select_parent(
         f"Unknown selection method: {method}. "
         f"Choose from 'tournament', 'roulette', or 'rank'."
     )
+
+
+def select_parent_with_index(
+    population: np.ndarray,
+    fitness: np.ndarray,
+    method: str = "tournament",
+    rng: np.random.Generator | None = None,
+    k: int = 3
+) -> tuple:
+    """
+    Select a parent and return (individual_copy, index) so the caller
+    can look up the parent's fitness value.
+    """
+    if rng is None:
+        rng = np.random.default_rng()
+
+    method = method.lower()
+
+    if method == "tournament":
+        pop_size = len(population)
+        k = min(k, pop_size)
+        indices = rng.choice(pop_size, size=k, replace=False)
+        best_idx = indices[np.argmin(fitness[indices])]
+        return population[best_idx].copy(), int(best_idx)
+
+    if method == "roulette":
+        pop_size = len(population)
+        fit = np.asarray(fitness, dtype=np.float64)
+        if np.any(fit < 0):
+            fit = fit - fit.min()
+        weights = 1.0 / (fit + 1e-8)
+        probabilities = weights / weights.sum()
+        idx = rng.choice(pop_size, p=probabilities)
+        return population[idx].copy(), int(idx)
+
+    if method == "rank":
+        pop_size = len(population)
+        sorted_indices = np.argsort(fitness)
+        rank_weights = np.arange(pop_size, 0, -1, dtype=np.float64)
+        probabilities = rank_weights / rank_weights.sum()
+        selected_pos = rng.choice(pop_size, p=probabilities)
+        idx = sorted_indices[selected_pos]
+        return population[idx].copy(), int(idx)
+
+    raise ValueError(f"Unknown selection method: {method}.")

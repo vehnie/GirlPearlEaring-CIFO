@@ -19,6 +19,9 @@ import numpy as np
 
 from src.representation import IMAGE_WIDTH, IMAGE_HEIGHT, NUM_TRIANGLES
 
+DOWNSCALE_WIDTH = 150
+DOWNSCALE_HEIGHT = 200
+
 
 def render_individual(individual: np.ndarray) -> np.ndarray:
     """
@@ -79,6 +82,30 @@ def render_individual_fast(individual: np.ndarray) -> np.ndarray:
 
     for tri in individual:
         x1, y1, x2, y2, x3, y3 = tri[0:6]
+        r, g, b, alpha = float(tri[6]), float(tri[7]), float(tri[8]), float(tri[9])
+
+        pts = np.array([
+            [int(round(x1)), int(round(y1))],
+            [int(round(x2)), int(round(y2))],
+            [int(round(x3)), int(round(y3))],
+        ], dtype=np.int32)
+
+        overlay = canvas.copy()
+        cv2.fillPoly(overlay, [pts], (int(round(r)), int(round(g)), int(round(b))))
+        cv2.addWeighted(overlay, alpha, canvas, 1.0 - alpha, 0, canvas)
+
+    return canvas
+
+
+def render_individual_downscaled(individual: np.ndarray) -> np.ndarray:
+    """
+    Render at half resolution (150x200) for faster fitness evaluation.
+    Vertex coordinates are scaled by 0.5.
+    """
+    canvas = np.zeros((DOWNSCALE_HEIGHT, DOWNSCALE_WIDTH, 3), dtype=np.uint8)
+
+    for tri in individual:
+        x1, y1, x2, y2, x3, y3 = tri[0:6] * 0.5
         r, g, b, alpha = float(tri[6]), float(tri[7]), float(tri[8]), float(tri[9])
 
         pts = np.array([
