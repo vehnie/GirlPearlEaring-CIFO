@@ -143,10 +143,12 @@ def select_parent(
         return roulette_wheel_selection(population, fitness, rng)
     if method == "rank":
         return rank_selection(population, fitness, rng)
+    if method == "random":
+        return population[rng.integers(0, len(population))].copy()
 
     raise ValueError(
         f"Unknown selection method: {method}. "
-        f"Choose from 'tournament', 'roulette', or 'rank'."
+        f"Choose from 'tournament', 'roulette', 'rank', or 'random'."
     )
 
 
@@ -191,5 +193,9 @@ def select_parent_with_index(
         selected_pos = rng.choice(pop_size, p=probabilities)
         idx = sorted_indices[selected_pos]
         return population[idx].copy(), int(idx)
+
+    if method == "random":
+        idx = int(rng.integers(0, len(population)))
+        return population[idx].copy(), idx
 
     raise ValueError(f"Unknown selection method: {method}.")
