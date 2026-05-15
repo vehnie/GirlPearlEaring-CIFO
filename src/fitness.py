@@ -17,7 +17,12 @@ import numpy as np
 from PIL import Image
 
 from src.representation import IMAGE_WIDTH, IMAGE_HEIGHT
-from src.rendering import render_individual_fast as render_individual, render_individual_downscaled
+from src.rendering import (
+    DOWNSCALE_HEIGHT,
+    DOWNSCALE_WIDTH,
+    render_individual_fast as render_individual,
+    render_individual_downscaled,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -126,11 +131,16 @@ def perceptual_rmse(rendered: np.ndarray, target: np.ndarray) -> float:
 _target_downscaled_cache: dict = {}
 
 
+def downscale_target(target: np.ndarray) -> np.ndarray:
+    """Return the half-resolution version of an already loaded target image."""
+    return cv2.resize(target, (DOWNSCALE_WIDTH, DOWNSCALE_HEIGHT), interpolation=cv2.INTER_AREA)
+
+
 def load_target_downscaled(path: str = "data/target.png") -> np.ndarray:
     """Load and cache a downscaled (150x200) version of the target image."""
     if path not in _target_downscaled_cache:
         full = load_target(path)
-        _target_downscaled_cache[path] = cv2.resize(full, (150, 200), interpolation=cv2.INTER_AREA)
+        _target_downscaled_cache[path] = downscale_target(full)
     return _target_downscaled_cache[path]
 
 

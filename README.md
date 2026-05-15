@@ -99,7 +99,7 @@ Computed pixel-by-pixel across all 3 RGB channels over the 300×400 image. **Low
 
 ### Mutation
 - **Vertex jitter** — add Gaussian noise N(0, σ) to vertex coordinates
-- **Color perturbation** — add Gaussian noise to RGB/alpha channels, clamp to valid range
+- **Color perturbation** — add Gaussian noise to RGB channels and scaled alpha noise, clamp to valid range
 - **Triangle reset** — replace entire triangle with a new random one (low probability)
 - **Swap mutation** — swap rendering order of two triangles (affects z-order)
 - **Adaptive σ** — decrease mutation magnitude as fitness improves

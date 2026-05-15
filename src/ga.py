@@ -17,7 +17,7 @@ import os
 import numpy as np
 from PIL import Image
 
-from src.representation import random_individual, smart_random_individual, NUM_TRIANGLES
+from src.representation import random_individual, NUM_TRIANGLES
 from src.selection import select_parent, select_parent_with_index
 from src.crossover import crossover
 from src.mutation import (
@@ -31,7 +31,7 @@ from src.mutation import (
     sort_by_area_mutation,
     adaptive_vertex_jitter,
 )
-from src.fitness import evaluate, evaluate_fast, load_target_downscaled
+from src.fitness import downscale_target, evaluate, evaluate_fast
 from src.rendering import render_individual_fast as render_individual
 
 
@@ -39,18 +39,12 @@ def initialize_population(
     pop_size: int,
     rng: np.random.Generator,
     num_triangles: int = NUM_TRIANGLES,
-    target_image: np.ndarray | None = None
 ) -> np.ndarray:
     """
-    Create the initial population.
-    If target_image is provided, sample triangle colors from the target.
+    Create the initial population with target-independent random triangles.
     """
-    if target_image is not None:
-        individuals = [smart_random_individual(rng, target_image, num_triangles=num_triangles)
-                       for _ in range(pop_size)]
-    else:
-        individuals = [random_individual(rng, num_triangles=num_triangles)
-                       for _ in range(pop_size)]
+    individuals = [random_individual(rng, num_triangles=num_triangles)
+                   for _ in range(pop_size)]
     return np.array(individuals, dtype=np.float32)
 
 
@@ -244,7 +238,7 @@ def run_ga(
     """
     rng = np.random.default_rng(seed)
 
-    population = initialize_population(pop_size, rng, target_image=target_image)
+    population = initialize_population(pop_size, rng)
     history = {
         "best_fitness": [],
         "avg_fitness": [],
@@ -255,7 +249,7 @@ def run_ga(
     best_fitness = float("inf")
     generations_without_improvement = 0
 
-    target_downscaled = load_target_downscaled() if fast_fitness else None
+    target_downscaled = downscale_target(target_image) if fast_fitness else None
 
     if snapshot_interval > 0:
         os.makedirs(snapshot_dir, exist_ok=True)
@@ -445,13 +439,13 @@ def run_ga_islands(
     fitness_mode = ga_kwargs.get("fitness_mode", "rmse")
 
     rng = np.random.default_rng(seed)
-    target_downscaled = load_target_downscaled() if fast_fitness else None
+    target_downscaled = downscale_target(target_image) if fast_fitness else None
 
     # Initialize islands with separate populations and RNGs
     islands = []
     for _ in range(num_islands):
         island_rng = np.random.default_rng(int(rng.integers(0, 2**31)))
-        pop = initialize_population(island_pop, island_rng, target_image=target_image)
+        pop = initialize_population(island_pop, island_rng)
         fit = evaluate_population(pop, target_image, fast_fitness=fast_fitness,
                                   target_downscaled=target_downscaled, fitness_mode=fitness_mode)
         islands.append({"population": pop, "fitness": fit, "rng": island_rng})

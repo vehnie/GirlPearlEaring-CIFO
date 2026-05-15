@@ -29,14 +29,14 @@ from src.fitness import load_target
 # ---------------------------------------------------------------------------
 
 # Best configuration found via parameter search (notebook 06_improved_ga):
-# pop_size=150, selection=rank, crossover=uniform, mutation=multi, mutation_rate=0.01, sigma=10, elite_size=2
+# pop_size=150, selection=rank, crossover=uniform, mutation=multi, mutation_rate=0.05, sigma=10, elite_size=2
 BEST_CONFIG = {
     "pop_size":         150,
     "selection_method": "rank",
     "crossover_method": "uniform",
     "crossover_rate":   0.8,
     "mutation_method":  "multi",
-    "mutation_rate":    0.01,
+    "mutation_rate":    0.05,
     "sigma":            10.0,
     "elite_size":       2,
     "fast_fitness":     True,

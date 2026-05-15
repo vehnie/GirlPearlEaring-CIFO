@@ -25,6 +25,11 @@ from src.representation import (
 )
 
 
+def _alpha_sigma(sigma: float) -> float:
+    """Scale RGB-sized mutation sigma to the alpha gene's 0-1 range."""
+    return sigma / 255.0
+
+
 def gaussian_mutation(
     individual: np.ndarray,
     rng: np.random.Generator,
@@ -48,9 +53,19 @@ def gaussian_mutation(
     np.ndarray, shape (num_triangles, 10)
     """
     mutant = individual.copy()
-    mask = rng.random(mutant.shape) < mutation_rate
-    noise = rng.normal(0.0, sigma, mutant.shape)
-    mutant[mask] += noise[mask]
+
+    genes = mutant[:, 0:9]
+    gene_mask = rng.random(genes.shape) < mutation_rate
+    gene_noise = rng.normal(0.0, sigma, genes.shape)
+    genes[gene_mask] += gene_noise[gene_mask]
+    mutant[:, 0:9] = genes
+
+    alpha = mutant[:, 9]
+    alpha_mask = rng.random(alpha.shape) < mutation_rate
+    alpha_noise = rng.normal(0.0, _alpha_sigma(sigma), alpha.shape)
+    alpha[alpha_mask] += alpha_noise[alpha_mask]
+    mutant[:, 9] = alpha
+
     return clamp_individual(mutant)
 
 
@@ -106,11 +121,19 @@ def color_perturbation(
     np.ndarray, shape (num_triangles, 10)
     """
     mutant = individual.copy()
-    colors = mutant[:, 6:10]
-    mask = rng.random(colors.shape) < mutation_rate
-    noise = rng.normal(0.0, sigma, colors.shape)
-    colors[mask] += noise[mask]
-    mutant[:, 6:10] = colors
+
+    rgb = mutant[:, 6:9]
+    rgb_mask = rng.random(rgb.shape) < mutation_rate
+    rgb_noise = rng.normal(0.0, sigma, rgb.shape)
+    rgb[rgb_mask] += rgb_noise[rgb_mask]
+    mutant[:, 6:9] = rgb
+
+    alpha = mutant[:, 9]
+    alpha_mask = rng.random(alpha.shape) < mutation_rate
+    alpha_noise = rng.normal(0.0, _alpha_sigma(sigma), alpha.shape)
+    alpha[alpha_mask] += alpha_noise[alpha_mask]
+    mutant[:, 9] = alpha
+
     return clamp_individual(mutant)
 
 

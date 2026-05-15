@@ -55,22 +55,6 @@ def random_triangle(rng: np.random.Generator) -> np.ndarray:
     return triangle
 
 
-def smart_random_triangle(rng: np.random.Generator, target_image: np.ndarray) -> np.ndarray:
-    """
-    Generate a random triangle with colors sampled from the target image
-    at the triangle's centroid position.
-    """
-    triangle = random_triangle(rng)
-    cx = int((triangle[0] + triangle[2] + triangle[4]) / 3)
-    cy = int((triangle[1] + triangle[3] + triangle[5]) / 3)
-    cx = np.clip(cx, 0, IMAGE_WIDTH - 1)
-    cy = np.clip(cy, 0, IMAGE_HEIGHT - 1)
-    triangle[6] = float(target_image[cy, cx, 0])
-    triangle[7] = float(target_image[cy, cx, 1])
-    triangle[8] = float(target_image[cy, cx, 2])
-    return triangle
-
-
 """
 Generate a random individual (set of triangles).
 Returns: np.ndarray of shape (num_triangles, 10)
@@ -84,19 +68,6 @@ def random_individual(
         dtype=np.float32
     )
 
-
-def smart_random_individual(
-    rng: np.random.Generator,
-    target_image: np.ndarray,
-    num_triangles: int = NUM_TRIANGLES
-) -> np.ndarray:
-    """
-    Generate a random individual with colors sampled from the target image.
-    """
-    return np.array(
-        [smart_random_triangle(rng, target_image) for _ in range(num_triangles)],
-        dtype=np.float32
-    )
 
 """
     Clamp all gene values to valid ranges.
