@@ -33,6 +33,7 @@ from src.mutation import (
 )
 from src.fitness import downscale_target, evaluate, evaluate_fast
 from src.rendering import render_individual_fast as render_individual
+from src.diversity import apply_fitness_sharing, select_parent_restricted_mating
 
 
 def initialize_population(
@@ -193,6 +194,9 @@ def run_ga(
     fast_fitness: bool = False,
     fitness_mode: str = "rmse",
     local_search_iterations: int = 0,
+    fitness_sharing: bool = False,
+    restricted_mating: bool = False,
+    restricted_mating_pool: int = 5,
 ):
     """
     Run the genetic algorithm.
@@ -261,6 +265,9 @@ def run_ga(
             target_downscaled=target_downscaled,
             fitness_mode=fitness_mode,
         )
+
+        selection_fitness = apply_fitness_sharing(fitness, population) if fitness_sharing else fitness
+
         sorted_indices = np.argsort(fitness)
 
         current_best_idx = sorted_indices[0]
@@ -305,14 +312,20 @@ def run_ga(
         while len(new_population) < pop_size:
             if uses_fitness_crossover:
                 parent_a, idx_a = select_parent_with_index(
-                    population, fitness, method=selection_method, rng=rng, k=tournament_k)
+                    population, selection_fitness, method=selection_method, rng=rng, k=tournament_k)
                 parent_b, idx_b = select_parent_with_index(
-                    population, fitness, method=selection_method, rng=rng, k=tournament_k)
+                    population, selection_fitness, method=selection_method, rng=rng, k=tournament_k)
+            elif restricted_mating:
+                parent_a = select_parent(
+                    population, selection_fitness, method=selection_method, rng=rng, k=tournament_k)
+                parent_b = select_parent_restricted_mating(
+                    population, selection_fitness, anchor=parent_a,
+                    rng=rng, pool_size=restricted_mating_pool)
             else:
                 parent_a = select_parent(
-                    population, fitness, method=selection_method, rng=rng, k=tournament_k)
+                    population, selection_fitness, method=selection_method, rng=rng, k=tournament_k)
                 parent_b = select_parent(
-                    population, fitness, method=selection_method, rng=rng, k=tournament_k)
+                    population, selection_fitness, method=selection_method, rng=rng, k=tournament_k)
 
             if rng.random() < crossover_rate:
                 if uses_fitness_crossover:

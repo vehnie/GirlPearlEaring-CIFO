@@ -31,6 +31,9 @@ DEFAULTS = {
     "num_islands": 4,
     "migration_interval": 50,
     "migration_size": 2,
+    "fitness_sharing": False,
+    "restricted_mating": False,
+    "restricted_mating_pool": 5,
 }
 
 
@@ -76,6 +79,12 @@ def main():
                         help="Migrate best individuals every N generations (default: 50)")
     parser.add_argument("--migration-size", type=int,
                         help="Number of individuals to migrate between islands (default: 2)")
+    parser.add_argument("--fitness-sharing", action="store_true", default=None,
+                        help="Enable fitness sharing")
+    parser.add_argument("--restricted-mating", action="store_true", default=None,
+                        help="Enable restricted mating (best partial match)")
+    parser.add_argument("--restricted-mating-pool", type=int,
+                        help="Pool size for restricted mating candidate sampling (default: 5)")
     args = parser.parse_args()
 
     # Priority: defaults < config file < CLI args
@@ -106,6 +115,9 @@ def main():
         "num_islands": args.num_islands,
         "migration_interval": args.migration_interval,
         "migration_size": args.migration_size,
+        "fitness_sharing": args.fitness_sharing,
+        "restricted_mating": args.restricted_mating,
+        "restricted_mating_pool": args.restricted_mating_pool,
     }
     cfg.update({k: v for k, v in cli_overrides.items() if v is not None})
 
@@ -129,6 +141,9 @@ def main():
         fast_fitness=cfg["fast_fitness"],
         fitness_mode=cfg["fitness_mode"],
         local_search_iterations=cfg["local_search_iterations"],
+        fitness_sharing=cfg["fitness_sharing"],
+        restricted_mating=cfg["restricted_mating"],
+        restricted_mating_pool=cfg["restricted_mating_pool"],
     )
 
     if cfg["island_model"]:
