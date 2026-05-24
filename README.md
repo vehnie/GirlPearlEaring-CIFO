@@ -1,242 +1,230 @@
-# 🧬 Girl with a Pearl Earring — Triangle Approximation
-### CIFO Group Project — NOVA IMS 2025/2026
+# Girl with a Pearl Earring - Genetic Triangle Approximation
 
-A genetic algorithm that reconstructs Vermeer's *Girl with a Pearl Earring* using **100 semi-transparent triangles**, minimising pixel-level RMSE against the original 300×400 image.
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-> **Deadline:** 28 May 2026, 00:01 · **Submission:** Moodle (`GROUP_X.pdf` + `GROUP_X.zip`)
+A Python genetic algorithm that recreates Vermeer's *Girl with a Pearl Earring*
+with 100 semi-transparent triangles. The project is built as a small,
+hackable research playground for evolutionary image approximation: individuals
+are rendered as layered polygons, scored against a target image, and improved
+through selection, crossover, mutation, elitism, local search, and optional
+diversity mechanisms.
 
----
+![Evolution snapshots over 10,000 generations](data/snapshots_10k/evolution_snapshots.png)
 
-## 📁 Repository Structure
+## Features
 
-```
-cifo-project/
-│
-├── data/
-│   ├── target.png                   # Original 300x400 reference image
-│   └── snapshots/                   # Best-individual images saved per N generations
-│
-├── src/
-│   ├── representation.py            # Triangle & Individual encoding (Anastasiia)
-│   ├── rendering.py                 # Triangle → image rasterisation (Miguel)
-│   ├── fitness.py                   # RMSE + optional perceptual metric (Miguel)
-│   ├── selection.py                 # Tournament, roulette, rank-based (Anastasiia)
-│   ├── crossover.py                 # Triangle-level & gene-level operators (Anastasiia + D)
-│   ├── mutation.py                  # Vertex jitter, color shift, full reset (Tiago)
-│   ├── ga.py                        # Main GA loop, elitism, termination (Anastasiia)
-│   ├── challenge.py                 # Challenge implementation (Sílvia)
-│   └── utils.py                     # Logging, plotting, config loading (Sílvia)
-│
-├── experiments/
-│   ├── configs/                     # YAML/JSON configs per experiment run
-│   ├── logs/                        # Fitness history CSVs per run
-│   └── figures/                     # Convergence plots, comparison charts
-│
-├── notebooks/
-│   ├── 01_eda_target.ipynb                       # Target image analysis — color distribution, regions (Miguel)
-│   ├── 02_ga_loop_elitism_test.ipynb             # GA loop sanity checks and elitism validation
-│   ├── 03_parameter_sweep_analysis.ipynb         # One-factor parameter sweep analysis (Tiago)
-│   ├── 04_random_search_analysis.ipynb           # Broad configuration random-search analysis
-│   ├── 05_improved_ga.ipynb                      # Improved GA comparisons and candidate configurations
-│   ├── 06_statistical_comparison.ipynb           # Multi-seed comparison of top configurations
-│   ├── 07_challenge_analysis.ipynb               # Challenge #3 component ablation study (Sílvia)
-│   ├── 08_final_results.ipynb                    # Final figures for the report (Sílvia)
-│   └── 09_smart_initialization_appendix.ipynb    # Target-dependent side experiment
-│
-├── report/
-│   └── GROUP_X.pdf                  # Final report — max 10 pages (Sílvia lead)
-│
-├── requirements.txt
-├── README.md
-├── run.py                           # CLI entry point for GA runs
-└── .gitignore
-```
+- Triangle-based image encoding with 100 RGBA polygons per individual.
+- RMSE fitness by default, with optional hybrid and perceptual scoring modes.
+- Multiple parent selection methods: tournament, roulette, and rank.
+- Multiple crossover operators: triangle-level, gene-level, blend, and
+  fitness-weighted blend.
+- Multiple mutation operators: Gaussian noise, vertex jitter, color
+  perturbation, triangle reset, swap, adaptive mutation, and multi-mutation.
+- Optional local search on elite individuals.
+- Optional island model with periodic migration.
+- Optional diversity controls: fitness sharing and restricted mating.
+- Experiment scripts for parameter sweeps, random search, and component
+  ablation studies.
 
----
+## Example Result
 
-## 🧩 Representation
+![Target, generated result, and amplified difference](data/snapshots/final_comparison.png)
 
-Each **individual** is a list of 100 triangles, rendered in order (first = back, last = front).
+The repository includes saved snapshots and experiment logs so results can be
+inspected without rerunning every long experiment.
 
-Each **triangle** is encoded as a flat vector of 10 genes:
+## Installation
 
-| Gene | Symbol | Range | Description |
-|------|--------|-------|-------------|
-| 0–1 | x₁, y₁ | [0, 300], [0, 400] | Vertex 1 |
-| 2–3 | x₂, y₂ | [0, 300], [0, 400] | Vertex 2 |
-| 4–5 | x₃, y₃ | [0, 300], [0, 400] | Vertex 3 |
-| 6 | r | [0, 255] | Red channel |
-| 7 | g | [0, 255] | Green channel |
-| 8 | b | [0, 255] | Blue channel |
-| 9 | α | [0.0, 1.0] | Opacity |
+Clone the repository and install the Python dependencies:
 
-**Chromosome length:** 100 triangles × 10 genes = **1000 genes per individual**.
-
-> **Design decisions to justify in report:** Why flat vector vs. object-oriented triangles? Why these value ranges? Whether to allow triangles to extend outside the canvas. Whether alpha is continuous or discretised.
-
----
-
-## 🎯 Fitness Function
-
-**Primary metric — RMSE (Root Mean Squared Error):**
-
-```
-RMSE = sqrt( (1 / (W × H × 3)) × Σ (pixel_original - pixel_generated)² )
-```
-
-Computed pixel-by-pixel across all 3 RGB channels over the 300×400 image. **Lower is better.**
-
-> **Performance note:** Fitness evaluation is the bottleneck — each generation evaluates `pop_size` individuals, each requiring rendering 100 triangles and comparing 360,000 pixel values. NumPy vectorisation and optional GPU rendering (OpenCV/Cairo) are critical.
-
----
-
-## ⚙️ GA Components
-
-### Selection
-- **Tournament selection** (default, k=3) — robust baseline
-- **Roulette wheel** — for comparison experiments
-- **Rank-based** — alternative if fitness landscape is flat
-
-### Crossover
-- **Triangle-level single-point** *(Anastasiia)* — split at triangle index i, child gets triangles 0..i from parent A and i+1..99 from parent B
-- **Uniform triangle swap** *(Anastasiia)* — each triangle independently inherited from parent A or B with probability 0.5
-- **Gene-level crossover** *(Sílvia)* — single-point or uniform at the gene level (within-triangle mixing)
-
-### Mutation
-- **Vertex jitter** — add Gaussian noise N(0, σ) to vertex coordinates
-- **Color perturbation** — add Gaussian noise to RGB channels and scaled alpha noise, clamp to valid range
-- **Triangle reset** — replace entire triangle with a new random one (low probability)
-- **Swap mutation** — swap rendering order of two triangles (affects z-order)
-- **Adaptive σ** — decrease mutation magnitude as fitness improves
-
-### Elitism
-Top N individuals (default N=1) pass directly to the next generation.
-
----
-
-## 🏆 Challenge
-
-**Chosen challenge: #3 — Component Contribution Analysis**
-
-Evaluate the individual contribution of mutation, crossover, and selection to the final result through a controlled ablation study:
-
-| Experiment | Selection | Crossover | Mutation | Purpose |
-|------------|-----------|-----------|----------|---------|
-| Full GA | ✓ | ✓ | ✓ | Baseline — all components active |
-| No crossover | ✓ | ✗ | ✓ | Isolate mutation's contribution |
-| No mutation | ✓ | ✓ | ✗ | Isolate crossover's contribution |
-| Random selection | Random | ✓ | ✓ | Isolate selection pressure's effect |
-| Mutation only | Random | ✗ | ✓ | Pure random search with mutation |
-
-Each experiment runs **5× with different seeds** for statistical robustness. Compare convergence curves (fitness vs. generation) and final image quality.
-
-> **Alternative (if group prefers):** Challenge #1 with CIEDE2000 or SSIM as a perceptual fitness metric.
-
----
-
-## 👥 Team & Responsibilities
-
-| Member | Role | Primary Responsibilities |
-|--------|------|--------------------------|
-| **Anastasiia** | GA Architect | Representation design, selection operators, triangle-level crossover, main GA loop (`ga.py`), elitism, termination criteria |
-| **Miguel** | Rendering & Fitness | Triangle rendering pipeline (`rendering.py`), RMSE fitness function, target image EDA, performance optimisation |
-| **Tiago** | Mutation & Experiments | All mutation operators, adaptive mutation, experiment config framework, parameter sweep runs, convergence logging |
-| **Sílvia** | Challenge, Tooling & Report Lead | Gene-level crossover operators (co-own with Anastasiia), logging/plotting/config utils (`utils.py`), challenge implementation & analysis, report writing (lead), submission packaging |
-
-> **Cross-cutting:** All members contribute to the report. All members must understand all code for the oral defense.
-
----
-
-## 🗓️ Project Timeline
-
-| Week | Dates | Milestones | Owner(s) |
-|------|-------|------------|----------|
-| **W1–2** | Mar 23–Apr 5 | Repo setup, representation design finalised, rendering pipeline working, basic RMSE fitness, logging/config utils scaffolded. *Easter break — no classes, prep work only.* | Anastasiia + Miguel, Sílvia |
-| **W3** | Apr 6–12 | GA covered in class. Selection + triangle-level crossover implemented, gene-level crossover started, first end-to-end GA run | Anastasiia + Sílvia, Tiago |
-| **W4** | Apr 13–19 | Mutation operators complete, gene-level crossover complete, GA loop with elitism working, first recognisable results | Tiago + Anastasiia + Sílvia |
-| **W5** | Apr 20–26 | GA producing recognisable results, plotting utils finalised, initial parameter tuning | Anastasiia + Tiago, Sílvia |
-| **W6** | Apr 27–May 3 | Parameter tuning continues, challenge implementation started | Anastasiia + Tiago, Sílvia |
-| **W7** | May 4–10 | Challenge experiments running, experiment logging framework ready | Sílvia + Tiago |
-| **W8** | May 11–17 | All experiments complete, final best results generated, report v1 drafted | Sílvia (report), all (review) |
-| **W9** | May 18–24 | Report v2 with all figures integrated, code cleanup and documentation | Sílvia + Anastasiia |
-| **W10** | May 25–28 | Final report polish, code review, upload `GROUP_X.pdf` + `GROUP_X.zip` to Moodle | All |
-
----
-
-## 🚀 Getting Started
-
-### 1. Clone the repository
 ```bash
-git clone https://github.com/your-org/cifo-project.git
-cd cifo-project
+git clone https://github.com/vehnie/GirlPearlEaring-CIFO.git
+cd GirlPearlEaring-CIFO
+
+python3 -m venv .venv
+source .venv/bin/activate
+python3 -m pip install --upgrade pip
+python3 -m pip install -r requirements.txt
 ```
 
-### 2. Install dependencies
+The code uses Python 3.10+ syntax.
+
+## Quick Start
+
+Run a short smoke test:
+
 ```bash
-pip install -r requirements.txt
+python3 run.py \
+  --pop-size 30 \
+  --generations 25 \
+  --snapshot-interval 0 \
+  --run-id smoke
 ```
 
-### 3. Run the GA
+Run the default configuration:
+
 ```bash
-# Default configuration
-python run.py --config experiments/configs/default.yaml
-
-# Custom parameters
-python run.py --pop-size 100 --generations 5000 --mutation-rate 0.05 --crossover-rate 0.8
-
-# Challenge ablation — no crossover
-python run.py --config experiments/configs/no_crossover.yaml --seed 42
+python3 run.py --config experiments/configs/default.yaml --run-id baseline
 ```
 
-### 4. View results
+Run with custom parameters:
+
 ```bash
-# Plot convergence curve
-python -m src.utils plot --log experiments/logs/run_001.csv
-
-# Generate comparison figure
-python -m src.utils compare --runs experiments/logs/run_001.csv experiments/logs/run_002.csv
+python3 run.py \
+  --pop-size 100 \
+  --generations 5000 \
+  --selection-method rank \
+  --crossover-method uniform \
+  --mutation-method multi \
+  --mutation-rate 0.05 \
+  --sigma 10 \
+  --elite-size 2 \
+  --seed 42 \
+  --run-id custom-run
 ```
 
----
+Outputs are written to:
 
-## 📊 Experiment Tracking
+- `data/snapshots/ga_result.png` for the final rendered image.
+- `data/snapshots/gen_<N>.png` when `--snapshot-interval` is enabled.
+- `experiments/logs/<run-id>.csv` for convergence history.
 
-Each run saves:
-- `experiments/logs/<run_id>.csv` — generation, best_fitness, avg_fitness, worst_fitness, timestamp
-- `data/snapshots/<run_id>/gen_<N>.png` — best individual rendered every N generations
-- `experiments/configs/<run_id>.yaml` — full config snapshot for reproducibility
+## Configuration
 
----
+Configuration files are YAML dictionaries. The default configuration lives at
+`experiments/configs/default.yaml`:
 
-## 📋 Submission Checklist
+```yaml
+pop_size: 150
+generations: 5000
+selection_method: rank
+crossover_method: uniform
+crossover_rate: 0.8
+mutation_method: multi
+mutation_rate: 0.05
+sigma: 10.0
+elite_size: 2
+seed: 42
+snapshot_interval: 500
+fitness_mode: rmse
+local_search_iterations: 5
+```
 
-- [ ] All source code documented and working
-- [ ] Report PDF — max 10 pages, margins 2.5cm, font 11pt, spacing 1.15 (`report/GROUP_X.pdf`)
-- [ ] Report justifies: representation, fitness function, operator choices, challenge results
-- [ ] Report does NOT explain what a GA is (professor's instruction)
-- [ ] Code matches report claims (discrepancies = severe penalty)
-- [ ] All files zipped as `GROUP_X.zip`
-- [ ] Both PDF and ZIP uploaded to Moodle before **May 28, 00:01**
-- [ ] All 4 members prepared for oral defense on any part of the project
+Command-line arguments override values loaded from a config file.
 
----
+Useful options:
 
-## ⚙️ Requirements
+- `--fast-fitness` evaluates downscaled renders for faster iteration.
+- `--fitness-mode {rmse,hybrid,perceptual}` switches the scoring function.
+- `--island-model --num-islands 4` enables multiple sub-populations.
+- `--fitness-sharing` encourages population diversity.
+- `--restricted-mating` pairs parents using partial-match similarity.
+- `--local-search-iterations N` applies hill climbing to elites.
 
-Key dependencies (see `requirements.txt` for pinned versions):
+See all available options:
 
-- `numpy`
-- `Pillow` or `opencv-python` — image rendering
-- `matplotlib` — plotting & visualisation
-- `pyyaml` — experiment configs
-- `tqdm` — progress bars
+```bash
+python3 run.py --help
+```
 
-Optional:
-- `numba` — JIT compilation for fitness evaluation speedup
-- `scikit-image` — for SSIM if pursuing Challenge #1
+## How It Works
 
----
+Each individual is a NumPy array with shape `(100, 10)`. Each row encodes one
+triangle:
 
-## 📄 License
+| Genes | Meaning |
+| --- | --- |
+| `x1, y1, x2, y2, x3, y3` | Triangle vertices on a 300 x 400 canvas |
+| `r, g, b` | Fill color channels in `[0, 255]` |
+| `alpha` | Opacity in `[0.1, 0.8]` |
 
-Academic project — NOVA IMS Computational Intelligence for Optimization, 2025/2026.
+The genetic algorithm repeatedly:
+
+1. Renders each individual as layered translucent triangles.
+2. Computes fitness against `data/target.png`.
+3. Selects parents using the configured selection method.
+4. Applies crossover and mutation to produce children.
+5. Preserves the best individuals through elitism.
+6. Records best, average, and worst fitness per generation.
+
+Lower fitness is better.
+
+## Experiments
+
+Run one-factor parameter sweeps:
+
+```bash
+python3 experiments/sweep.py
+```
+
+Run random hyperparameter search:
+
+```bash
+python3 experiments/random_search.py --n-configs 20 --seeds 42 123
+```
+
+Run the ablation study comparing GA components:
+
+```bash
+python3 -m src.challenge
+```
+
+These experiments can be long-running. Results are saved under
+`experiments/logs/` and `experiments/figures/`.
+
+## Project Layout
+
+```text
+.
+|-- data/                  Target image, generated snapshots, saved arrays
+|-- experiments/           Sweep scripts, random search, logs, and figures
+|-- notebooks/             Exploratory analysis and result notebooks
+|-- report/                Exported project report
+|-- src/
+|   |-- challenge.py       Ablation study helpers
+|   |-- crossover.py       Crossover operators
+|   |-- diversity.py       Fitness sharing and restricted mating
+|   |-- fitness.py         Target loading and fitness functions
+|   |-- ga.py              Main GA and island-model loops
+|   |-- mutation.py        Mutation operators
+|   |-- rendering.py       Triangle rasterization
+|   |-- representation.py  Genome constants and random initialization
+|   `-- selection.py       Parent selection operators
+|-- run.py                 Command-line entry point
+|-- requirements.txt       Runtime dependencies
+`-- LICENSE                MIT license
+```
+
+## Reproducibility
+
+Most commands accept `--seed` for deterministic runs. Reproducibility can still
+depend on Python, NumPy, and dependency versions, so keep `requirements.txt`
+fixed when comparing runs.
+
+For a lightweight code sanity check:
+
+```bash
+python3 -m compileall run.py src experiments
+```
+
+## Contributing
+
+Contributions are welcome. Useful areas include faster rendering, richer fitness
+metrics, better experiment tooling, cleaner notebooks, and additional benchmark
+targets.
+
+Before opening a pull request:
+
+- Keep changes focused and documented.
+- Include a small run or compile check when possible.
+- Avoid committing large generated artifacts unless they are needed to explain
+  a benchmark or result.
+
+## License
+
+This project is released under the [MIT License](LICENSE).
+
+The painting itself is in the public domain. Image-file reuse rights can depend
+on the reproduction source, so verify asset terms before redistributing modified
+image datasets outside this repository.
