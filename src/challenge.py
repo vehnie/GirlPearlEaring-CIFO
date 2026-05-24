@@ -28,7 +28,7 @@ from src.fitness import load_target
 # Experiment definitions
 # ---------------------------------------------------------------------------
 
-# Best configuration found via parameter search (notebook 06_improved_ga):
+# Best configuration found via parameter search (notebook 05_improved_ga):
 # pop_size=150, selection=rank, crossover=uniform, mutation=multi, mutation_rate=0.05, sigma=10, elite_size=2
 BEST_CONFIG = {
     "pop_size":         150,

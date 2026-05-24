@@ -33,10 +33,15 @@ cifo-project/
 │   └── figures/                     # Convergence plots, comparison charts
 │
 ├── notebooks/
-│   ├── 01_eda_target.ipynb          # Target image analysis — color distribution, regions (Miguel)
-│   ├── 02_ga_exploration.ipynb      # Interactive GA parameter exploration (Tiago)
-│   ├── 03_challenge_analysis.ipynb  # Challenge results & comparison (Sílvia)
-│   └── 04_final_results.ipynb       # Final figures for the report (Sílvia)
+│   ├── 01_eda_target.ipynb                       # Target image analysis — color distribution, regions (Miguel)
+│   ├── 02_ga_loop_elitism_test.ipynb             # GA loop sanity checks and elitism validation
+│   ├── 03_parameter_sweep_analysis.ipynb         # One-factor parameter sweep analysis (Tiago)
+│   ├── 04_random_search_analysis.ipynb           # Broad configuration random-search analysis
+│   ├── 05_improved_ga.ipynb                      # Improved GA comparisons and candidate configurations
+│   ├── 06_statistical_comparison.ipynb           # Multi-seed comparison of top configurations
+│   ├── 07_challenge_analysis.ipynb               # Challenge #3 component ablation study (Sílvia)
+│   ├── 08_final_results.ipynb                    # Final figures for the report (Sílvia)
+│   └── 09_smart_initialization_appendix.ipynb    # Target-dependent side experiment
 │
 ├── report/
 │   └── GROUP_X.pdf                  # Final report — max 10 pages (Sílvia lead)
