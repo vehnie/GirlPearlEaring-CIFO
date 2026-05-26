@@ -1,0 +1,262 @@
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[a4paper,margin=1.55cm,top=1.7cm,bottom=1.7cm]{geometry}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{float}
+\usepackage{graphicx}
+\usepackage[hidelinks]{hyperref}
+\usepackage{microtype}
+\usepackage{titlesec}
+\usepackage{xcolor}
+
+\graphicspath{{../data/}{../data/snapshots/}{../data/snapshots_10k/}{../experiments/figures/}}
+
+\definecolor{rulegray}{HTML}{3F3F46}
+\definecolor{softgray}{HTML}{F4F4F5}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.32em}
+\setlength{\headheight}{20pt}
+\setlength{\abovedisplayskip}{0.45em}
+\setlength{\belowdisplayskip}{0.45em}
+\setlength{\textfloatsep}{0.65em}
+\setlength{\floatsep}{0.55em}
+\setlength{\intextsep}{0.55em}
+\renewcommand{\arraystretch}{1.08}
+\captionsetup{font=small,labelfont=bf}
+\setlist[itemize]{leftmargin=1.2em,itemsep=0.05em,topsep=0.1em}
+\setlist[enumerate]{leftmargin=1.35em,itemsep=0.05em,topsep=0.1em}
+\titlespacing*{\section}{0pt}{0.75em}{0.32em}
+\titlespacing*{\subsection}{0pt}{0.55em}{0.2em}
+\titleformat{\section}{\large\bfseries}{\thesection}{0.55em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.5em}{}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small GA for Image Reconstruction}
+\rhead{\small Group C20 Fitness}
+\cfoot{\small\thepage}
+\renewcommand{\headrulewidth}{0.35pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{rulegray}\leaders\hrule height \headrulewidth\hfill}}
+
+\fancypagestyle{plain}{
+  \fancyhf{}
+  \lhead{\small GA for Image Reconstruction}
+  \rhead{\small Group C20 Fitness}
+  \cfoot{\small\thepage}
+  \renewcommand{\headrulewidth}{0.35pt}
+}
+
+\newcommand{\rmse}{\mathrm{RMSE}}
+
+\title{\vspace{-1.0cm}
+{\large Nova IMS -- Computational Intelligence for Optimization}\\[0.45em]
+{\LARGE\bfseries Genetic Algorithm for Image Reconstruction}\\[-0.1em]
+{\large Using 100 Triangles to Reconstruct \textit{Girl with a Pearl Earring}}\\[0.35em]
+{\normalsize Tiago Duarte \quad Anastasiia Shulha \quad Miguel Venancio}\\[-0.1em]
+{\normalsize Group C20 Fitness -- 2025/2026}
+}
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+\vspace{-1.35em}
+
+\section{Introduction and Representation}
+
+The project studies a genetic algorithm (GA) that reconstructs Vermeer's \textit{Girl with a Pearl Earring} with exactly 100 semi-transparent triangles. The task is not to copy pixels directly, but to evolve a compact geometric approximation whose layered colours gradually reduce the error to a target image. Throughout the report, N1--N9 refer to the notebooks in the order in which the project was developed.
+
+Each individual is a real-valued NumPy array of shape \(100 \times 10\). One row represents one triangle:
+\[
+(x_1,y_1,x_2,y_2,x_3,y_3,r,g,b,\alpha).
+\]
+The vertices are clipped to a \(300 \times 400\) canvas, the colour channels are clipped to \([0,255]\), and alpha is kept in \([0.1,0.8]\). The alpha lower bound makes every triangle visible; the upper bound prevents one triangle from hiding all previous layers. Rendering order is part of the genome because triangles are composited row by row on a black canvas.
+
+This representation was chosen because geometry and colour can be manipulated by the same genetic operators, while remaining expressive enough to model broad background regions and small facial details. The main trade-off is that the fixed budget of 100 triangles limits fine details such as the pearl highlight.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.86\linewidth]{final_comparison.png}
+  \caption{Target image, evolved reconstruction, and amplified pixel difference. The final image is recognizable, but the small high-contrast details remain difficult with 100 triangles.}
+  \label{fig:final-comparison}
+\end{figure}
+
+\section{Fitness Function and Experimental Pipeline}
+
+Fitness is the pixel-wise root mean squared error over all \(N=300 \times 400 \times 3\) RGB values:
+\[
+\rmse=\sqrt{\frac{1}{N}\sum_{i=1}^{N}(p_i-t_i)^2}.
+\]
+Lower values are better. N1 established the scale of the problem: a random individual scored 73.78 RMSE and a fully black canvas scored 108.78 RMSE. Full-resolution evaluation of one individual took about 6.9 ms, which would make long population runs too slow. The project therefore used downscaled ``fast fitness'' during evolution and measured the final best individual at full resolution.
+
+The work followed a staged path rather than a single final run. First, we validated representation, rendering, and fitness (N1). Then we verified the GA loop and elitism (N2), screened operators one factor at a time (N3), searched joint configurations (N4), tested improvements such as multi-mutation, local search, perceptual fitness, and island models (N5), statistically compared the closest configurations (N6), completed the component ablation challenge (N7), ran the final configuration (N8), and isolated the forbidden smart-initialisation variant (N9).
+
+Plain RMSE was kept as the main objective. Perceptual RMSE and a hybrid RMSE+SSIM objective were tested in N5, but both were worse when the candidates were re-evaluated on a common full-resolution scale. RMSE also kept the project easier to interpret: every improvement is directly measurable in image-space error.
+
+\section{Operator Selection}
+
+\subsection{Elitism}
+
+The first GA validation tested whether best fitness stayed monotonic. With no elitism, the best individual regressed in 21 of 50 generations because good solutions were lost by chance. Elite size 1 fixed the regression and reached 59.88 RMSE, while elite size 3 was worse at 61.09 because near-identical elite copies crowded a small population of 30. The final design used elite size 2: enough to preserve progress, but small enough to retain diversity.
+
+\subsection{Single-Factor Sweep}
+
+N3 varied one factor at a time over 84 short runs: 3 seeds and 200 generations for each setting. The sweep identified stable directions before the more expensive random search.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Single-factor sweep results. Values are final RMSE means over 3 seeds after 200 generations.}
+\label{tab:sweep}
+\begin{tabular}{lll}
+\toprule
+Factor & Best option & Worst option \\
+\midrule
+Selection & Tournament \(k=3\): 55.87 & Roulette: 66.02 \\
+Crossover & Uniform: 51.36 & Single-point: 55.87 \\
+Mutation & Vertex jitter: 45.38 & Colour perturbation: 59.68 \\
+Mutation rate & 0.01: 43.79 & 0.30: 59.35 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The strongest result was vertex jitter, which perturbs only triangle coordinates and leaves colours unchanged. It outperformed colour perturbation by almost 14 RMSE points in the sweep, showing that triangle placement mattered more than direct colour tuning. Roulette selection converged too early. Rank selection was more seed-sensitive in short runs, but its scale invariance made it attractive for longer runs.
+
+\subsection{Random Search}
+
+N4 sampled 70 joint configurations. The best short-run configuration used rank selection, uniform crossover, vertex jitter, and mutation rate 0.01, reaching 39.12 RMSE after 200 generations. The random search did not overturn the sweep: low mutation rates, uniform crossover, and geometry-focused mutation dominated across combinations. Since the top curves were still decreasing at generation 200, the project moved to longer runs and targeted improvements.
+
+\section{Configuration Improvements and Statistical Check}
+
+N5 tested mechanisms on top of the strongest configuration family: a multi-mutation ensemble, local search on elite individuals, perceptual and hybrid fitness modes, and an island model. Perceptual and hybrid fitness were worse than plain RMSE, and the island model did not justify its extra complexity. The closest single-seed results were adaptive vertex jitter (37.17), vertex jitter (37.85), and multi-mutation with 5 local-search steps (38.79).
+
+Those differences were too small to trust from one seed. N6 therefore ran the three candidates 30 times and compared them with Mann--Whitney U tests using Bonferroni correction.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Statistical comparison across 30 independent runs. Config C was the final choice.}
+\label{tab:stats}
+\begin{tabular}{llccc}
+\toprule
+Config & Method & Mean RMSE & Std & \(p\) vs C \\
+\midrule
+C & Multi + local search 5 & 35.27 & 0.74 & -- \\
+A & Adaptive vertex jitter & 37.53 & 1.08 & \(4.2\times10^{-10}\) \\
+B & Vertex jitter & 37.78 & 0.95 & \(1.1\times10^{-10}\) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.72\linewidth]{stat_comparison_top3.png}
+  \caption{Thirty-run comparison of the three closest candidates. The N5 single-seed ranking was reversed once variance was measured.}
+  \label{fig:stats}
+\end{figure}
+
+The single-seed winner was not the true winner. Config C had both the best mean and the lowest variance, while A and B were statistically indistinguishable from each other. This changed the final decision: the report's final run uses multi-mutation plus 5 local-search steps.
+
+\section{Challenge 3: Component Contribution Analysis}
+
+For the challenge component, we evaluated the marginal contribution of mutation, crossover, and selection through a controlled ablation study. Every variant used the best confirmed configuration at the time: population 150, rank selection, uniform crossover, multi-mutation, mutation rate 0.05, elite size 2, and 5 local-search steps. Only the component under study was replaced or removed.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Ablation study over 5 seeds. Delta is the loss relative to the full GA.}
+\label{tab:ablation}
+\begin{tabular}{lccc}
+\toprule
+Variant & Mean RMSE & Std & Delta \\
+\midrule
+Full GA & 23.13 & 0.47 & -- \\
+No crossover & 25.54 & 0.63 & +2.41 \\
+Mutation only & 29.56 & 0.41 & +6.43 \\
+Random selection & 35.46 & 1.21 & +12.33 \\
+No mutation & 39.91 & 0.99 & +16.78 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.72\linewidth]{ablation_bar_analysis.png}
+  \caption{Component contribution measured by final RMSE. Mutation was the dominant operator, followed by selection; crossover added a smaller but useful stabilising effect.}
+  \label{fig:ablation}
+\end{figure}
+
+Mutation is the main source of progress. Without it, crossover and selection quickly stall because the continuous search space cannot be explored. Selection is second: random selection lets bad genes propagate as easily as good ones. Crossover is less decisive in mean RMSE, but the full GA had the lowest variance, so recombination still improved reliability.
+
+\section{Final Configuration and Results}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Final GA configuration. Each choice follows from earlier experiments.}
+\label{tab:final-config}
+\begin{tabular}{llp{6.9cm}}
+\toprule
+Parameter & Value & Rationale \\
+\midrule
+Population & 150 & Reduces variance while keeping runtime manageable. \\
+Generations & 3000 & Curves were still declining after short searches. \\
+Selection & Rank & Scale-invariant for long runs. \\
+Crossover & Uniform, rate 0.80 & Best crossover in the sweep. \\
+Mutation & Multi, rate 0.05 & Keeps vertex jitter dominant while preserving colour diversity. \\
+Elite size & 2 & Monotone improvement without crowding. \\
+Local search & 5 elite steps & Refines strong individuals late in the run. \\
+Fitness & Downscaled during evolution; full-res final check & About 4x faster with negligible ranking bias. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The final 3000-generation run (seed 42) reached 26.76 full-resolution RMSE and 25.57 downscaled RMSE in about 20.4 minutes. Relative to the random-individual baseline of 73.78 RMSE, this is a 63.7\% reduction in full-resolution error. Most of the improvement occurred early, but the curve was still decreasing at generation 3000, so extra compute would likely improve the image further.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.88\linewidth]{evolution_snapshots.png}
+  \caption{Visual evolution of the reconstruction. The large colour masses stabilise early; later generations refine face boundaries, scarf colours, and background transitions.}
+  \label{fig:evolution}
+\end{figure}
+
+We also tested diversity mechanisms. At 3000 generations, fitness sharing and restricted mating underperformed the plain final configuration (29.27 and 28.34 full-resolution RMSE versus 26.76). At 10000 generations the gap narrowed, but the baseline still remained best on the logged downscaled RMSE (22.95 versus 24.59 for sharing and 23.05 for restricted mating).
+
+\section{Smart Initialisation: Forbidden Variant}
+
+Smart initialisation deserves a separate chapter because it was explicitly forbidden by the professor. The reason is methodological: it looks at the target image before evolution by sampling triangle colours from the target region covered by each initial triangle. This gives the GA target-specific information before selection, crossover, or mutation have earned it. Therefore, all valid final results above use the target-independent random initialiser from \texttt{src/ga.py}.
+
+N9 studied smart initialisation only to measure the advantage we were not allowed to use. The comparison kept the same geometry, population size, operators, and random seeds, then changed only the initial colour assignment. It improved the initial population by about 9.6 RMSE points and retained an advantage after 300 generations.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Forbidden smart initialisation comparison after 300 generations. Lower full-resolution RMSE is better.}
+\label{tab:smart}
+\begin{tabular}{rrrr}
+\toprule
+Seed & Target-independent & Smart init & Gain \\
+\midrule
+42 & 31.81 & 30.28 & 1.52 \\
+123 & 34.00 & 31.23 & 2.77 \\
+456 & 32.80 & 32.39 & 0.41 \\
+\midrule
+Mean & 32.87 & 31.30 & 1.57 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The result confirms why the rule matters: smart initialisation improves performance, but it changes the problem by injecting target knowledge at generation zero. We therefore report it as an excluded experiment and do not use it in the final configuration, rankings, or challenge conclusions.
+
+\section{Conclusions}
+
+The project path was deliberately incremental: validate the pipeline, test basic GA mechanics, screen operators, search combinations, statistically compare close candidates, ablate components, then run the final configuration. This mattered because stochastic evidence was unstable: a single-seed winner in N5 became the statistically inferior choice in N6.
+
+The final ranking of design decisions is clear. Mutation method was most important, especially vertex movement. Mutation rate needed to stay low enough for exploitation. Selection was essential to make useful genes spread. Uniform crossover helped stability but was not the main driver. Small elitism protected progress without destroying diversity. The final valid system reached 26.76 full-resolution RMSE with 100 triangles, while the forbidden smart-initialisation chapter shows the size of the advantage that was intentionally excluded.
+
+\end{document}
