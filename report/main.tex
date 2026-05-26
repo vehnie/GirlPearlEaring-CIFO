@@ -94,7 +94,7 @@ Fitness is the pixel-wise root mean squared error over all \(N=300 \times 400 \t
 \]
 Lower values are better. N1 established the scale of the problem: a random individual scored 73.78 RMSE and a fully black canvas scored 108.78 RMSE. Full-resolution evaluation of one individual took about 6.9 ms, which would make long population runs too slow. The project therefore used downscaled ``fast fitness'' during evolution and measured the final best individual at full resolution.
 
-The work followed a staged path rather than a single final run. First, we validated representation, rendering, and fitness (N1). Then we verified the GA loop and elitism (N2), screened operators one factor at a time (N3), searched joint configurations (N4), tested improvements such as multi-mutation, local search, perceptual fitness, and island models (N5), statistically compared the closest configurations (N6), completed the component ablation challenge (N7), ran the final configuration (N8), and isolated the forbidden smart-initialisation variant (N9).
+The work followed a staged path rather than a single final run. First, we validated representation, rendering, and fitness (N1). Then we verified the GA loop and elitism (N2), screened operators one factor at a time (N3), searched joint configurations (N4), tested improvements such as multi-mutation, local search, perceptual fitness, and island models (N5), statistically compared the closest configurations (N6), completed the component ablation challenge (N7), ran the final configuration (N8), and isolated an extra target-aware smart-initialisation variant (N9).
 
 Plain RMSE was kept as the main objective. Perceptual RMSE and a hybrid RMSE+SSIM objective were tested in N5, but both were worse when the candidates were re-evaluated on a common full-resolution scale. RMSE also kept the project easier to interpret: every improvement is directly measurable in image-space error.
 
@@ -227,16 +227,16 @@ The final 3000-generation run (seed 42) reached 26.76 full-resolution RMSE and 2
 
 We also tested diversity mechanisms. At 3000 generations, fitness sharing and restricted mating underperformed the plain final configuration (29.27 and 28.34 full-resolution RMSE versus 26.76). At 10000 generations the gap narrowed, but the baseline still remained best on the logged downscaled RMSE (22.95 versus 24.59 for sharing and 23.05 for restricted mating).
 
-\section{Smart Initialisation: Forbidden Variant}
+\section{Smart Initialisation: Extra Target-Aware Variant}
 
-Smart initialisation deserves a separate chapter because it was explicitly forbidden by the professor. The reason is methodological: it looks at the target image before evolution by sampling triangle colours from the target region covered by each initial triangle. This gives the GA target-specific information before selection, crossover, or mutation have earned it. Therefore, all valid final results above use the target-independent random initialiser from \texttt{src/ga.py}.
+Smart initialisation is reported as a separate extra experiment because it is target-aware rather than target-independent. It looks at the target image before evolution by sampling triangle colours from the target region covered by each initial triangle. This gives the GA image-specific information at generation zero, so it is useful as a diagnostic baseline but less generalisable than a random initialiser that can be applied without inspecting the target. Therefore, all main final results above use the target-independent random initialiser from \texttt{src/ga.py}.
 
-N9 studied smart initialisation only to measure the advantage we were not allowed to use. The comparison kept the same geometry, population size, operators, and random seeds, then changed only the initial colour assignment. It improved the initial population by about 9.6 RMSE points and retained an advantage after 300 generations.
+N9 studied smart initialisation to measure the advantage of target-aware seeding. The comparison kept the same geometry, population size, operators, and random seeds, then changed only the initial colour assignment. It improved the initial population by about 9.6 RMSE points and retained an advantage after 300 generations.
 
 \begin{table}[H]
 \centering
 \small
-\caption{Forbidden smart initialisation comparison after 300 generations. Lower full-resolution RMSE is better.}
+\caption{Target-aware smart initialisation comparison after 300 generations. Lower full-resolution RMSE is better.}
 \label{tab:smart}
 \begin{tabular}{rrrr}
 \toprule
@@ -251,12 +251,12 @@ Mean & 32.87 & 31.30 & 1.57 \\
 \end{tabular}
 \end{table}
 
-The result confirms why the rule matters: smart initialisation improves performance, but it changes the problem by injecting target knowledge at generation zero. We therefore report it as an excluded experiment and do not use it in the final configuration, rankings, or challenge conclusions.
+The result shows why target independence matters: smart initialisation improves performance, but it changes the problem by injecting target knowledge at generation zero. We therefore report it as an extra baseline and keep it separate from the final configuration, rankings, and challenge conclusions.
 
 \section{Conclusions}
 
 The project path was deliberately incremental: validate the pipeline, test basic GA mechanics, screen operators, search combinations, statistically compare close candidates, ablate components, then run the final configuration. This mattered because stochastic evidence was unstable: a single-seed winner in N5 became the statistically inferior choice in N6.
 
-The final ranking of design decisions is clear. Mutation method was most important, especially vertex movement. Mutation rate needed to stay low enough for exploitation. Selection was essential to make useful genes spread. Uniform crossover helped stability but was not the main driver. Small elitism protected progress without destroying diversity. The final valid system reached 26.76 full-resolution RMSE with 100 triangles, while the forbidden smart-initialisation chapter shows the size of the advantage that was intentionally excluded.
+The final ranking of design decisions is clear. Mutation method was most important, especially vertex movement. Mutation rate needed to stay low enough for exploitation. Selection was essential to make useful genes spread. Uniform crossover helped stability but was not the main driver. Small elitism protected progress without destroying diversity. The final target-independent system reached 26.76 full-resolution RMSE with 100 triangles, while the smart-initialisation chapter estimates the advantage of a target-aware baseline kept separate from the final system.
 
 \end{document}
