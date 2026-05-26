@@ -11,7 +11,7 @@ from src.rendering import render_individual_fast as render_individual
 
 DEFAULTS = {
     "pop_size": 150,
-    "generations": 5000,
+    "generations": 3000,
     "selection_method": "rank",
     "tournament_k": 3,
     "crossover_method": "uniform",
@@ -20,11 +20,11 @@ DEFAULTS = {
     "mutation_rate": 0.05,
     "sigma": 10.0,
     "elite_size": 2,
-    "seed": None,
-    "early_stop_generations": 500,
-    "snapshot_interval": 0,
+    "seed": 42,
+    "early_stop_generations": 0,
+    "snapshot_interval": 500,
     "snapshot_dir": "data/snapshots",
-    "fast_fitness": False,
+    "fast_fitness": True,
     "fitness_mode": "rmse",
     "local_search_iterations": 5,
     "island_model": False,
@@ -34,6 +34,9 @@ DEFAULTS = {
     "fitness_sharing": False,
     "restricted_mating": False,
     "restricted_mating_pool": 5,
+    "save_image": True,
+    "output_image": "data/snapshots/ga_result.png",
+    "log_dir": "experiments/logs",
 }
 
 
@@ -48,6 +51,12 @@ def main():
                         help="Path to a YAML config file (overrides defaults; CLI args override config)")
     parser.add_argument("--run-id", type=str, default=None,
                         help="Name for the log file (default: 'run')")
+    parser.add_argument("--log-dir", type=str,
+                        help="Directory for convergence CSV logs")
+    parser.add_argument("--output-image", type=str,
+                        help="Path for the final rendered image")
+    parser.add_argument("--save-image", action=argparse.BooleanOptionalAction, default=None,
+                        help="Save the final rendered image")
     parser.add_argument("--pop-size", type=int)
     parser.add_argument("--generations", type=int)
     parser.add_argument("--selection-method", type=str,
@@ -65,13 +74,13 @@ def main():
     parser.add_argument("--early-stop", type=int)
     parser.add_argument("--snapshot-interval", type=int)
     parser.add_argument("--snapshot-dir", type=str)
-    parser.add_argument("--fast-fitness", action="store_true", default=None,
+    parser.add_argument("--fast-fitness", action=argparse.BooleanOptionalAction, default=None,
                         help="Use half-resolution rendering for faster fitness evaluation")
     parser.add_argument("--fitness-mode", type=str,
                         choices=["rmse", "hybrid", "perceptual"])
     parser.add_argument("--local-search-iterations", type=int,
                         help="Hill climbing iterations on elite individuals per generation (0=disabled)")
-    parser.add_argument("--island-model", action="store_true", default=None,
+    parser.add_argument("--island-model", action=argparse.BooleanOptionalAction, default=None,
                         help="Use island model with multiple sub-populations")
     parser.add_argument("--num-islands", type=int,
                         help="Number of islands (default: 4)")
@@ -79,9 +88,9 @@ def main():
                         help="Migrate best individuals every N generations (default: 50)")
     parser.add_argument("--migration-size", type=int,
                         help="Number of individuals to migrate between islands (default: 2)")
-    parser.add_argument("--fitness-sharing", action="store_true", default=None,
+    parser.add_argument("--fitness-sharing", action=argparse.BooleanOptionalAction, default=None,
                         help="Enable fitness sharing")
-    parser.add_argument("--restricted-mating", action="store_true", default=None,
+    parser.add_argument("--restricted-mating", action=argparse.BooleanOptionalAction, default=None,
                         help="Enable restricted mating (best partial match)")
     parser.add_argument("--restricted-mating-pool", type=int,
                         help="Pool size for restricted mating candidate sampling (default: 5)")
@@ -94,6 +103,9 @@ def main():
 
     cli_overrides = {
         "run_id": args.run_id,
+        "log_dir": args.log_dir,
+        "output_image": args.output_image,
+        "save_image": args.save_image,
         "pop_size": args.pop_size,
         "generations": args.generations,
         "selection_method": args.selection_method,
@@ -159,14 +171,17 @@ def main():
             target_image=target, **ga_params)
 
     print("Final best fitness:", best_fitness)
-    os.makedirs("data/snapshots", exist_ok=True)
-
-    img = render_individual(best_individual)
-    Image.fromarray(img).save("data/snapshots/ga_result.png")
+    if cfg["save_image"]:
+        image_dir = os.path.dirname(cfg["output_image"])
+        if image_dir:
+            os.makedirs(image_dir, exist_ok=True)
+        img = render_individual(best_individual)
+        Image.fromarray(img).save(cfg["output_image"])
+        print(f"Image saved to {cfg['output_image']}")
 
     # Save convergence log
     run_id = cfg.get("run_id", "run")
-    log_dir = "experiments/logs"
+    log_dir = cfg["log_dir"]
     os.makedirs(log_dir, exist_ok=True)
     log_path = os.path.join(log_dir, f"{run_id}.csv")
 

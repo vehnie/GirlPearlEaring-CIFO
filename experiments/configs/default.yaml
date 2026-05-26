@@ -1,5 +1,5 @@
 pop_size: 150
-generations: 5000
+generations: 3000
 selection_method: rank
 tournament_k: 3
 crossover_method: uniform
@@ -9,9 +9,9 @@ mutation_rate: 0.05
 sigma: 10.0
 elite_size: 2
 seed: 42
-early_stop_generations: 500
+early_stop_generations: 0
 snapshot_interval: 500
 snapshot_dir: data/snapshots
-fast_fitness: false
+fast_fitness: true
 fitness_mode: rmse
 local_search_iterations: 5

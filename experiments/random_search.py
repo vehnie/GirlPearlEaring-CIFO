@@ -104,6 +104,8 @@ def run_random_search(n_configs: int = 30, seeds: list = None, log_dir: str = "e
                     *config_to_args(cfg),
                     "--seed", str(seed),
                     "--run-id", run_id,
+                    "--log-dir", log_dir,
+                    "--no-save-image",
                 ]
 
                 result = subprocess.run(cmd, cwd=os.path.join(os.path.dirname(__file__), ".."))

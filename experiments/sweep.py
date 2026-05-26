@@ -99,6 +99,8 @@ def run_sweep(log_dir: str = "experiments/logs"):
                     *exp["args"],
                     "--seed", str(seed),
                     "--run-id", run_id,
+                    "--log-dir", log_dir,
+                    "--no-save-image",
                 ]
 
                 result = subprocess.run(cmd, cwd=os.path.join(os.path.dirname(__file__), ".."))

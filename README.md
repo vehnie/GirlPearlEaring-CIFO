@@ -39,8 +39,8 @@ inspected without rerunning every long experiment.
 Clone the repository and install the Python dependencies:
 
 ```bash
-git clone https://github.com/vehnie/GirlPearlEaring-CIFO.git
-cd GirlPearlEaring-CIFO
+git clone https://github.com/vehnie/genetic-triangle-art.git
+cd genetic-triangle-art
 
 python3 -m venv .venv
 source .venv/bin/activate
@@ -58,14 +58,22 @@ Run a short smoke test:
 python3 run.py \
   --pop-size 30 \
   --generations 25 \
+  --fast-fitness \
   --snapshot-interval 0 \
+  --log-dir outputs/logs \
+  --output-image outputs/smoke_result.png \
   --run-id smoke
 ```
 
 Run the default configuration:
 
 ```bash
-python3 run.py --config experiments/configs/default.yaml --run-id baseline
+python3 run.py \
+  --config experiments/configs/default.yaml \
+  --snapshot-dir outputs/snapshots \
+  --log-dir outputs/logs \
+  --output-image outputs/baseline_result.png \
+  --run-id baseline
 ```
 
 Run with custom parameters:
@@ -81,14 +89,21 @@ python3 run.py \
   --sigma 10 \
   --elite-size 2 \
   --seed 42 \
+  --log-dir outputs/logs \
+  --output-image outputs/custom_result.png \
   --run-id custom-run
 ```
 
 Outputs are written to:
 
-- `data/snapshots/ga_result.png` for the final rendered image.
-- `data/snapshots/gen_<N>.png` when `--snapshot-interval` is enabled.
-- `experiments/logs/<run-id>.csv` for convergence history.
+- `outputs/<name>_result.png` for the final rendered image in the examples above.
+- `outputs/snapshots/gen_<N>.png` when `--snapshot-interval` is enabled and
+  `--snapshot-dir outputs/snapshots` is used.
+- `outputs/logs/<run-id>.csv` for convergence history in the examples above.
+
+The saved report artifacts under `data/`, `experiments/logs/`, and
+`report/` are versioned so the submitted results can be inspected without
+rerunning long experiments.
 
 ## Configuration
 
@@ -97,7 +112,7 @@ Configuration files are YAML dictionaries. The default configuration lives at
 
 ```yaml
 pop_size: 150
-generations: 5000
+generations: 3000
 selection_method: rank
 crossover_method: uniform
 crossover_rate: 0.8
@@ -106,7 +121,9 @@ mutation_rate: 0.05
 sigma: 10.0
 elite_size: 2
 seed: 42
+early_stop_generations: 0
 snapshot_interval: 500
+fast_fitness: true
 fitness_mode: rmse
 local_search_iterations: 5
 ```
@@ -115,7 +132,8 @@ Command-line arguments override values loaded from a config file.
 
 Useful options:
 
-- `--fast-fitness` evaluates downscaled renders for faster iteration.
+- `--fast-fitness` evaluates downscaled renders for faster iteration;
+  `--no-fast-fitness` forces full-resolution evaluation when a config enables it.
 - `--fitness-mode {rmse,hybrid,perceptual}` switches the scoring function.
 - `--island-model --num-islands 4` enables multiple sub-populations.
 - `--fitness-sharing` encourages population diversity.
@@ -205,7 +223,8 @@ fixed when comparing runs.
 For a lightweight code sanity check:
 
 ```bash
-python3 -m compileall run.py src experiments
+python3 -m compileall run.py src experiments tests
+python3 -m unittest discover -s tests
 ```
 
 ## Contributing

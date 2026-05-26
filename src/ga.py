@@ -214,11 +214,13 @@ def run_ga(
     tournament_k : int
         Tournament size for tournament selection.
     crossover_method : str
-        'single_point' or 'uniform'
+        'single_point', 'uniform', 'gene_single_point', 'gene_uniform',
+        'blend', or 'fitness_weighted_blend'
     crossover_rate : float
         Probability of applying crossover (otherwise child = copy of parent A).
     mutation_method : str
-        'gaussian', 'uniform', or 'adaptive'
+        'gaussian', 'vertex_jitter', 'color_perturbation', 'triangle_reset',
+        'swap', 'adaptive', 'multi', 'sort_by_area', or 'adaptive_vertex_jitter'
     mutation_rate : float
         Mutation probability.
     sigma : float
